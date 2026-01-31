@@ -10,6 +10,7 @@ Tip e1, e2;
 int i1, i2;
 bool b1;
 
+
 {
     // =========================
     // FUNKCIJE
@@ -43,7 +44,7 @@ bool b1;
         // DODELA
         // =========================
 
-        e1 = Tip.JEDAN;          // OK
+        i1 = Tip.JEDAN;          // OK
         e1 = e1;                 // OK
         e2 = Tip.DESET;          // OK
 
@@ -96,7 +97,7 @@ bool b1;
         arrEnum = new Tip[Tip2.PET];   // OK
 
         arrInt[Tip.JEDAN] = 5;         // OK
-        arrInt[Tip.PET + 2] = 1;       // OK
+        arrInt[Tip.PET + 2] = 1 + arrEnum.length;       // OK
         arrInt[e1] = 3;                // OK (enum → int)
 
         arrEnum[1] = Tip.JEDAN;        // OK

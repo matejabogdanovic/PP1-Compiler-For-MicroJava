@@ -7,4 +7,15 @@ public class Node {
 	Struct struct = null;
 	Struct enumTypeSt = null;
 	boolean isExprSingleEnum = false;
+	
+	public Node() {
+		// TODO Auto-generated constructor stub
+	}
+	
+	public Node(Node n) {
+		this.obj = n.obj;
+		this.struct = n.struct;
+		this.enumTypeSt = n.enumTypeSt;
+		this.isExprSingleEnum = n.isExprSingleEnum;
+	}
 }
