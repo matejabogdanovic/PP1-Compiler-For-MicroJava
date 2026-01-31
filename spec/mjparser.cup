@@ -74,15 +74,16 @@ nonterminal	Program, Decls, Decl, MethodDecls,
 			VarDeclList,
 			Statement, StatementList, PrintParams, 
 			ActParams, ActParam, 
-			DesignatorStatement,  Expr, NonTernary,
-			AddopTerms, Term, MulopFactors, Factor, UnaryMinus, Factors, CondFact, Type,
+			DesignatorStatement,   
+			UnaryMinus, CondFact, Type,
 			Condition, CondTerms, CondTerm, CondFacts, 
 			Addop, Mulop, Relop,
 			OptionalElse, Cases, Case, OptionalDesignatorStatement, OptionalCondition;
 
 nonterminal ProgramName, MethodDeclRetName;
-nonterminal rs.etf.pp1.symboltable.concepts.Obj Designator, DesignatorArrayName;	
-		
+nonterminal rs.ac.bg.etf.pp1.Node Designator, DesignatorArrayName;	
+
+nonterminal rs.ac.bg.etf.pp1.Node Expr, NonTernary, AddopTerms, Term, MulopFactors, Factor, Factors;		
 precedence left ELSE;
 
 
@@ -265,7 +266,7 @@ Expr ::= 	(Expr_Ternary) Condition QUESTIONMARK Expr COLON Expr
 			|
 			(Expr_NonTernary)	NonTernary 
 			;
-
+	
 NonTernary ::= (NonTernary) AddopTerms;
 			
 AddopTerms ::= 	(AddopTermsList) AddopTerms Addop Term

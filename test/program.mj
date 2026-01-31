@@ -11,15 +11,22 @@ const bool t = true;
 
 {
 
-	void fja(int pi, char x[]) Tip z;{
-		x = 1;
-		pi++;
-		z = Tip2.GAS;
-		x = y.length;
+	Tip fja(int pi, char x[]) Tip z;{
+		
 	}
-	void main() int nn, b[]; int x[], y, a;{
-		b = new Tip[1];
-		x = main() +1;
+	void main() int nn, b[]; Tip x[], y, a;{
+		x = new Tip[Tip2.PET] ;
+		x[(Tip2.PET+Tip2.PET)*2*x[1]+3*Tip2.PET+tipEnuma*tipEnuma] = tipEnuma; 
+		nn = tipEnuma;
+		b[1] = tipEnuma;
+		x[1] = x[1];
+		b[1] =  Tip.JEDAN;
+		tipEnuma = tipEnuma;
+		// konverzija u int???
+		// fja(tipEnuma);
+		// fja(Tip.JEDAN); -> ovo se smatra kao int tip odmah
+		// a treba da se smatra kao enum tip al je kompatibilan sa int tipom
+		//  fja(Tip.JEDAN+a); -> ovo je samo int tip
 	}
 
 }

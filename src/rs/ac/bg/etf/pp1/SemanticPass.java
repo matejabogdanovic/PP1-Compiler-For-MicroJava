@@ -269,6 +269,7 @@ public class SemanticPass extends VisitorAdaptor {
 		currEnumVal = 0;
 		
 		currEnumSt =  new Struct(Struct.Enum);
+		
 		Tab.insert(Obj.Type, enumStart.getName(), currEnumSt);
 		Tab.openScope();
 		
@@ -291,6 +292,7 @@ public class SemanticPass extends VisitorAdaptor {
 		Obj o = Tab.insert(Obj.Con, ident.getName(), Tab.intType);
 		o.setAdr(currEnumVal++);
 		
+			
 	}
 	
 	@Override
@@ -311,12 +313,27 @@ public class SemanticPass extends VisitorAdaptor {
 	// ================================== DesignatorStmt_Assign ================================== 
 	@Override
 	public void visit(DesignatorStmt_Assign dsAssign) {
-		Obj o = dsAssign.getDesignator().obj;
+		
+		Obj o = dsAssign.getDesignator().node.obj;
 		if(o == Tab.noObj)
 			return;
 		
 		if(o.getKind() != Obj.Var && o.getKind() != Obj.Elem) {
 			report_error("Nevalidni tip kome se dodeljuje: " + o.getName(), dsAssign);
+			return;
+		}
+		System.out.println("Is Expr Single Enum Type: " + dsAssign.getExpr().node.isExprSingleEnum);
+		Struct exprStruct = dsAssign.getExpr().node.struct; // u struct je tip expr
+		Struct desigStruct = dsAssign.getDesignator().node.obj.getType(); 
+		
+		if(dsAssign.getExpr().node.isExprSingleEnum && desigStruct != Tab.intType) {
+			exprStruct = dsAssign.getExpr().node.enumTypeSt;
+			
+		}
+		
+		System.out.println("Expr tip: " + exprStruct.getKind() + " Desig tip: " + desigStruct.getKind());
+		if(!exprStruct.assignableTo(desigStruct)) {
+			report_error("Nevalidna dodela simbolu: " + o.getName(), dsAssign);
 			return;
 		}
 	}
@@ -325,7 +342,7 @@ public class SemanticPass extends VisitorAdaptor {
 	// ================================== DesignatorStmt_Inc ================================== 
 	@Override
 	public void visit(DesignatorStmt_Inc dsInc) {
-		Obj o = dsInc.getDesignator().obj;
+		Obj o = dsInc.getDesignator().node.obj;
 		if(o == Tab.noObj)
 			return;
 		
@@ -343,7 +360,7 @@ public class SemanticPass extends VisitorAdaptor {
 	// ================================== DesignatorStmt_Dec ================================== 
 	@Override
 	public void visit(DesignatorStmt_Dec dsDec) {
-		Obj o = dsDec.getDesignator().obj;
+		Obj o = dsDec.getDesignator().node.obj;
 		if(o == Tab.noObj)
 			return;
 		
@@ -361,7 +378,7 @@ public class SemanticPass extends VisitorAdaptor {
 	// ================================== DesignatorStmt_Call ================================== 
 	@Override
 	public void visit(DesignatorStmt_Call dsCAll) {
-		Obj o = dsCAll.getDesignator().obj;
+		Obj o = dsCAll.getDesignator().node.obj;
 		if(o == Tab.noObj)
 			return;
 		
@@ -371,6 +388,185 @@ public class SemanticPass extends VisitorAdaptor {
 		}	
 		
 	}
+
+	// ================================== Expr ================================== 
+	@Override 
+	public void visit(Expr_Ternary tern) {
+		// provera??
+		tern.node = new Node();
+		tern.node.struct = boolTypeSt;
+		
+	}
+	@Override 
+	public void visit(Expr_NonTernary nontern) {
+		nontern.node = new Node();
+		nontern.node.struct = nontern.getNonTernary().node.struct;
+		nontern.node.enumTypeSt = nontern.getNonTernary().node.enumTypeSt;
+		nontern.node.isExprSingleEnum = nontern.getNonTernary().node.isExprSingleEnum;
+		
+		
+	}
+	@Override 
+	public void visit(NonTernary nontern) {
+		nontern.node = new Node();
+		nontern.node.struct = nontern.getAddopTerms().node.struct;
+		nontern.node.enumTypeSt = nontern.getAddopTerms().node.enumTypeSt;
+		nontern.node.isExprSingleEnum = nontern.getAddopTerms().node.isExprSingleEnum;
+	}
+	
+	@Override 
+	public void visit(AddopTermsList term) {
+		term.node = new Node();
+		term.node.isExprSingleEnum = false; // vise operanda, nema samo enum!
+		// provera kompatibilnosti?? vec su int??
+		if(term.getAddopTerms().node.struct != Tab.intType || term.getTerm().node.struct != Tab.intType) {
+			report_error("Oba term kod sabiranja moraju biti int tipa", term);
+			term.node.struct = Tab.noType;
+			return;
+		}
+		
+		term.node.struct = Tab.intType ;
+		
+	}
+	@Override 
+	public void visit(AddopTerms_Term term) {
+		term.node = new Node();
+		term.node.struct = term.getTerm().node.struct;
+		term.node.enumTypeSt = term.getTerm().node.enumTypeSt;
+		term.node.isExprSingleEnum = term.getTerm().node.isExprSingleEnum;
+		
+		
+	}
+	@Override 
+	public void visit(Term term) {
+		term.node = new Node();
+		term.node.struct = term.getMulopFactors().node.struct;
+		term.node.enumTypeSt = term.getMulopFactors().node.enumTypeSt;
+		term.node.isExprSingleEnum = term.getMulopFactors().node.isExprSingleEnum;
+	}
+	@Override 
+	public void visit(MulopFactors_Factor fact) {
+		fact.node = new Node();
+		fact.node.struct = fact.getFactor().node.struct;
+		fact.node.enumTypeSt = fact.getFactor().node.enumTypeSt;
+		fact.node.isExprSingleEnum = fact.getFactor().node.isExprSingleEnum;
+		
+		
+	}
+	@Override 
+	public void visit(MulopFactorsList fact) {
+		fact.node = new Node();
+		fact.node.isExprSingleEnum = false; // vise operanda, nema samo enum!
+		if(fact.getMulopFactors().node.struct != Tab.intType || fact.getFactor().node.struct != Tab.intType) {
+			report_error("Oba faktora kod mnozenja moraju biti int tipa", fact);
+			fact.node.struct = Tab.noType;
+			return;
+		}
+		
+		fact.node.struct = Tab.intType;
+	}
+	
+	// [-] factor
+	@Override 
+	public void visit(Factor fact) {
+		fact.node = new Node();
+		if(fact.getUnaryMinus() instanceof UnaryMinus_Exist) {
+			if(fact.getFactors().node.struct == Tab.intType) {
+				// enum ili int
+				fact.node.struct = Tab.intType;
+				// ako je enum ne sme se negirati tako da
+				// ako je enum, postace obican int od sada!
+				fact.node.isExprSingleEnum = false; 
+			}
+			else { 
+				report_error("Nevalidni tip za negaciju", fact);
+				fact.node.struct = Tab.noType;
+			}
+			return;
+		}
+		// nema minus - jos uvek moze biti samo enum
+		fact.node.struct = fact.getFactors().node.struct;
+		fact.node.enumTypeSt = fact.getFactors().node.enumTypeSt;
+		fact.node.isExprSingleEnum = fact.getFactors().node.isExprSingleEnum;
+		
+		
+	}
+	
+	// postavljanje osnovnih tipova koji mogu biti faktori
+	@Override
+	public void visit(Factors_Num fact) {
+		fact.node = new Node();
+		fact.node.struct = Tab.intType;
+	}
+	@Override
+	public void visit(Factors_Char fact) {
+		fact.node = new Node();
+		fact.node.struct = Tab.charType;
+	}
+	@Override
+	public void visit(Factors_Bool fact) {
+		fact.node = new Node();
+		fact.node.struct = boolTypeSt;
+	}
+	@Override
+	public void visit(Factors_NewArray fact) { 
+		fact.node = new Node();
+		// equals?
+		if(fact.getExpr().node.struct != Tab.intType) {
+			report_error("Broj elemenata niza mora biti int", fact);
+			fact.node.struct = Tab.noType;
+			return;
+		}
+		// vec je Type proverio da li postoji tip
+		fact.node.struct = new Struct(Struct.Array, currTypeSt);
+		
+	}
+	@Override
+	public void visit(Factors_Paren fact) {
+		fact.node = new Node();
+		fact.node.struct = fact.getExpr().node.struct;
+		fact.node.enumTypeSt = fact.getExpr().node.enumTypeSt;
+		fact.node.isExprSingleEnum = fact.getExpr().node.isExprSingleEnum;
+	}
+	@Override
+	public void visit(Factors_Designator fact) {
+		fact.node = new Node();
+		if(fact.getDesignator().node.isExprSingleEnum) {
+			fact.node.enumTypeSt = fact.getDesignator().node.enumTypeSt; 
+			fact.node.struct = Tab.intType; // ovo je tip za expr
+			fact.node.isExprSingleEnum =  true; 
+		}else
+			fact.node.struct = fact.getDesignator().node.obj.getType();
+		
+//		 System.out.println(fact.struct.getKind());// problem jer vraca tip struct za element struct
+	}
+	@Override
+	public void visit(Factors_Call fact) {
+		fact.node = new Node();
+		Obj o = fact.getDesignator().node.obj;
+		if(o == Tab.noObj) {
+//			report_error("Simbol faktor ne postoji " + o.getName(), fact);
+			fact.node.struct = Tab.noType;
+			return;
+		}
+			
+		
+		if(o.getKind() != Obj.Meth) {
+			report_error("Simbol faktor mora biti globalna funkcija glavnog programa: " + o.getName(), fact);
+			fact.node.struct = Tab.noType;
+			return;
+		}	
+		if(fact.getDesignator().node.isExprSingleEnum) {
+			
+			fact.node.enumTypeSt = fact.getDesignator().node.enumTypeSt; 
+			fact.node.struct = Tab.intType; // ovo je tip za expr
+			fact.node.isExprSingleEnum =  true; 
+		}else
+		// kod metoda ovo je povratna vrednost
+		fact.node.struct = o.getType(); // enum type ako fja vraca enum
+		
+	}
+	
 	// ================================== Designator ================================== 
 	
 	
@@ -378,15 +574,19 @@ public class SemanticPass extends VisitorAdaptor {
 	// u polje obj ubacim tip designatora, nadklase ce proveravati konteksne uslove
 	@Override
 	public void visit(Designator_Ident designator) {
+		designator.node = new Node();
 		Obj o = Tab.find(designator.getName());
 		if(o == Tab.noObj) {
 			report_error("Upotreba nedefinisanog simbola: " + designator.getName(), designator);
-			designator.obj = Tab.noObj;
+			designator.node.obj = Tab.noObj;
 			return;
 		}
-		// 
-		designator.obj = o;
-
+		designator.node.obj = o; 
+		if(o.getType().getKind() == Struct.Enum) {
+			designator.node.enumTypeSt = o.getType(); // upisem odakle potice ovaj int
+			designator.node.isExprSingleEnum = true;
+		}
+		
 		
 	}
 	
@@ -394,87 +594,100 @@ public class SemanticPass extends VisitorAdaptor {
 	// ================================== Designator_Array ================================== 
 	@Override
 	public void visit(Designator_Array designator) {
-		Obj o = designator.getDesignatorArrayName().obj;
+		designator.node = new Node();
+		Obj o = designator.getDesignatorArrayName().node.obj;
 		
 		if(o == Tab.noObj) {
-			designator.obj = Tab.noObj;
+			designator.node.obj = Tab.noObj;
 			return;
 		}
 		// sigurno je nizovskog tipa
 		
-//		else if(!designator_elem.getExpr().struct.equals(Tab.intType)) {
-//			report_error("Indeksiranje sa ne int vrednosti. [Designator_elem]", designator_elem);
-//			designator_elem.obj = Tab.noObj;
-//		}
+		if(designator.getExpr().node.struct != Tab.intType) {
+			report_error("Indeksiranje ne int vrednostima", designator);
+			designator.node.obj = Tab.noObj;
+			return;
+		}
 		
 		// obj je sad elem tj pristup nizu, struct mu je npr int
-		designator.obj = new Obj(Obj.Elem, o.getName() + "[?]", o.getType().getElemType());
-
+		designator.node.obj = new Obj(Obj.Elem, o.getName() + "[?]", o.getType().getElemType());
+		if(o.getType().getElemType().getKind() == Struct.Enum) {
+			designator.node.enumTypeSt = o.getType().getElemType(); // upisem odakle potice ovaj int
+			designator.node.isExprSingleEnum = true;
+		}
 
 	}
 	
 	@Override
 	public void visit(DesignatorArrayName designator) {
+		designator.node = new Node();
 		Obj o = Tab.find(designator.getName());
 		if(o == Tab.noObj) {
 			report_error("Upotreba nedefinisanog simbola: " + designator.getName(), designator);
-			designator.obj = Tab.noObj;
+			designator.node.obj = Tab.noObj;
 			return;
 		}
 		
 		if(o.getType().getKind() != Struct.Array) {
 			report_error("Simbol nije nizovskog tipa: " + designator.getName(), designator);
-			designator.obj = Tab.noObj;
+			designator.node.obj = Tab.noObj;
 			return;
 		}
-		designator.obj = o;
+		
+		designator.node.obj = o;
 
 	}
 	
 	// ================================== Designator_IdentDotIdent ================================== 
+	
 	@Override
 	public void visit(Designator_IdentDotIdent designator) {
+		designator.node = new Node();
 		Obj o = Tab.find(designator.getName());
 		
 		if(o == Tab.noObj) {
 			report_error("Upotreba nedefinisanog nabrajanja: " + designator.getName(), designator);
-			designator.obj = Tab.noObj;
+			designator.node.obj = Tab.noObj;
 			return;
 		}
 		
 		if(o.getKind() != Obj.Type || o.getType().getKind() != Struct.Enum) {
 			report_error("Simbol nije tipa nabrajanja: " + designator.getName(), designator);
-			designator.obj = Tab.noObj;
+			designator.node.obj = Tab.noObj;
 			return;
 		}
-		
+	
 		for(Obj field: o.getType().getMembers()) {
 			if(field.getName().equals(designator.getField())) {
-				designator.obj = field;
+				designator.node.obj = field; // con int
+				designator.node.enumTypeSt = o.getType(); // upisem odakle potice ovaj int 
+				
+				designator.node.isExprSingleEnum = true;
 				return;
 			}
 		}
+		
 		report_error("Simbol: " + designator.getField() + " ne postoji u nabrajanju: " + designator.getName(), designator);
 	}
 	
 	
 	// ================================== Designator_Length ================================== 
 	@Override
-	public void visit(Designator_Length designator) { 
+	public void visit(Designator_Length designator) {
+		designator.node = new Node();
 		Obj o = Tab.find(designator.getName());
 		if(o == Tab.noObj) {
 			report_error("Upotreba nedefinisanog simbola: " + designator.getName(), designator);
-			designator.obj = Tab.noObj;
+			designator.node.obj = Tab.noObj;
 			return;
 		}
 		
 		if(o.getType().getKind() != Struct.Array) {
 			report_error("Simbol, cija se duzina dohvata, nije nizovskog tipa: " + designator.getName(), designator);
-			designator.obj = Tab.noObj;
+			designator.node.obj = Tab.noObj;
 			return;
 		}
-		designator.obj = o;
+		designator.node.obj = o;
 	}
 	
-
 }
