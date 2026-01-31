@@ -390,6 +390,8 @@ public class SemanticPass extends VisitorAdaptor {
 	}
 
 	// ================================== Expr ================================== 
+	
+	// ================================== Expr_Ternary ================================== 
 	@Override 
 	public void visit(Expr_Ternary tern) {
 		// provera??
@@ -397,23 +399,17 @@ public class SemanticPass extends VisitorAdaptor {
 		tern.node.struct = boolTypeSt;
 		
 	}
+	// ================================== Expr_NonTernary ================================== 
 	@Override 
 	public void visit(Expr_NonTernary nontern) {
-		nontern.node = new Node(nontern.getNonTernary().node);
-//		nontern.node.struct = nontern.getNonTernary().node.struct;
-//		nontern.node.enumTypeSt = nontern.getNonTernary().node.enumTypeSt;
-//		nontern.node.isExprSingleEnum = nontern.getNonTernary().node.isExprSingleEnum;
-		
-		
+		nontern.node = new Node(nontern.getNonTernary().node);	
 	}
 	@Override 
 	public void visit(NonTernary nontern) {
 		nontern.node = new Node(nontern.getAddopTerms().node);
-//		nontern.node.struct = nontern.getAddopTerms().node.struct;
-//		nontern.node.enumTypeSt = nontern.getAddopTerms().node.enumTypeSt;
-//		nontern.node.isExprSingleEnum = nontern.getAddopTerms().node.isExprSingleEnum;
 	}
 	
+	// ================================== AddopTerms ================================== 
 	@Override 
 	public void visit(AddopTermsList term) {
 		term.node = new Node();
@@ -430,29 +426,13 @@ public class SemanticPass extends VisitorAdaptor {
 	}
 	@Override 
 	public void visit(AddopTerms_Term term) {
-		term.node = new Node(term.getTerm().node);
-//		term.node.struct = term.getTerm().node.struct;
-//		term.node.enumTypeSt = term.getTerm().node.enumTypeSt;
-//		term.node.isExprSingleEnum = term.getTerm().node.isExprSingleEnum;
-		
-		
+		term.node = new Node(term.getTerm().node);		
 	}
 	@Override 
 	public void visit(Term term) {
 		term.node = new Node(term.getMulopFactors().node);
-//		term.node.struct = term.getMulopFactors().node.struct;
-//		term.node.enumTypeSt = term.getMulopFactors().node.enumTypeSt;
-//		term.node.isExprSingleEnum = term.getMulopFactors().node.isExprSingleEnum;
 	}
-	@Override 
-	public void visit(MulopFactors_Factor fact) {
-		fact.node = new Node(fact.getFactor().node);
-//		fact.node.struct = fact.getFactor().node.struct;
-//		fact.node.enumTypeSt = fact.getFactor().node.enumTypeSt;
-//		fact.node.isExprSingleEnum = fact.getFactor().node.isExprSingleEnum;
-		
-		
-	}
+	// ================================== MulopFactors ==================================
 	@Override 
 	public void visit(MulopFactorsList fact) {
 		fact.node = new Node();
@@ -466,6 +446,12 @@ public class SemanticPass extends VisitorAdaptor {
 		fact.node.struct = Tab.intType;
 	}
 	
+	@Override 
+	public void visit(MulopFactors_Factor fact) {
+		fact.node = new Node(fact.getFactor().node);	
+	}
+	
+	// ================================== Factor ==================================
 	// [-] factor
 	@Override 
 	public void visit(Factor fact) {
@@ -524,9 +510,6 @@ public class SemanticPass extends VisitorAdaptor {
 	@Override
 	public void visit(Factors_Paren fact) {
 		fact.node = new Node(fact.getExpr().node);
-//		fact.node.struct = fact.getExpr().node.struct;
-//		fact.node.enumTypeSt = fact.getExpr().node.enumTypeSt;
-//		fact.node.isExprSingleEnum = fact.getExpr().node.isExprSingleEnum;
 	}
 	@Override
 	public void visit(Factors_Designator fact) {
