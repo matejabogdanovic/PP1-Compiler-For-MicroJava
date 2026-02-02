@@ -3,12 +3,18 @@ package rs.ac.bg.etf.pp1;
 import rs.ac.bg.etf.pp1.ast.*;
 
 import java.security.cert.TrustAnchor;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 
 import org.apache.log4j.Logger;
 
 import java_cup.internal_error;
 import rs.etf.pp1.symboltable.*;
 import rs.etf.pp1.symboltable.concepts.*;
+import rs.etf.pp1.symboltable.structure.SymbolDataStructure;
 public class SemanticPass extends VisitorAdaptor {
 	// Init
 	boolean errorDetected = false;
@@ -81,7 +87,6 @@ public class SemanticPass extends VisitorAdaptor {
 			
 	}
 	
-	
 	// ================================== ConstDecl ================================== 	
 	private int currConstVal;
 	private Struct currConstTypeSt;
@@ -103,7 +108,6 @@ public class SemanticPass extends VisitorAdaptor {
 		constObj.setAdr(currConstVal);
 	}
 	
-
 	@Override
 	public void visit(ConstVal_Number constVal) {
 		currConstVal = constVal.getVal();
@@ -123,7 +127,6 @@ public class SemanticPass extends VisitorAdaptor {
 	}
 	
 	// ================================== VarDecl ================================== 		
-
 	@Override
 	public void visit(VarDeclDecl_Ident varDecl_Ident) {
 		if(currMethObj == null) {
@@ -228,6 +231,7 @@ public class SemanticPass extends VisitorAdaptor {
 			return;
 		}
 		currMethFormalParamCnt++;
+		currMethObj.setLevel(currMethFormalParamCnt);
 		// pretrazi samo lokalni scope
 		if(Tab.currentScope().findSymbol(decl.getName()) != null) {
 			report_error("Dvostruka deklaracija simbola kod formalnog parametra: " + decl.getName(), decl);
@@ -244,6 +248,7 @@ public class SemanticPass extends VisitorAdaptor {
 			return;
 		}
 		currMethFormalParamCnt++;
+		currMethObj.setLevel(currMethFormalParamCnt);
 		// pretrazi samo lokalni scope
 		if(Tab.currentScope().findSymbol(decl.getName()) != null) {
 			report_error("Dvostruka deklaracija simbola kod formalnog parametra: " + decl.getName(), decl);
@@ -255,7 +260,6 @@ public class SemanticPass extends VisitorAdaptor {
 	}
 	
 	// ================================== EnumDecl ================================== 
-	
 	private Struct currEnumSt;
 	private int currEnumVal;
 	
@@ -306,7 +310,231 @@ public class SemanticPass extends VisitorAdaptor {
 		o.setAdr(currEnumVal++);
 		
 	}
+	// ================================== Statements ================================== 
 	
+	// ================================== Statement_Read ==================================
+	@Override
+	public void visit(Statement_Read stm) {
+		Obj o = stm.getDesignator().node.obj;
+		
+		if(o == Tab.noObj)
+			return;
+		
+		if(o.getKind() != Obj.Var && o.getKind() != Obj.Elem) {
+			report_error("Nevalidni simbol za operaciju read: " + o.getName(), stm);
+			return;
+		}
+		
+		if(o.getType() != Tab.intType && o.getType() != Tab.charType && o.getType() != boolTypeSt) {
+			report_error("Nevalidni tip za operaciju read: " + o.getName(), stm);
+			return;
+		}
+		
+	}
+	// ================================== Statement_Print ==================================
+		@Override
+	public void visit(Statement_Print stm) {
+		Struct st = stm.getExpr().node.struct;
+			
+		if(st == Tab.noType)
+			return;
+			
+			
+		if(st != Tab.intType && st != Tab.charType && st != boolTypeSt) {
+			report_error("Nevalidni tip za operaciju print",  stm);
+			return;
+		}
+			
+	}
+		
+		
+	// ================================== Statement_Return ==================================
+	@Override
+	public void visit(Statement_Return stm) {
+		if(!currMethObj.getType().equals(Tab.noType)) {
+			report_error("Povratna vrednost funkcije mora biti void: " + currMethObj.getName(),  stm);
+		}
+	}
+	
+	@Override
+	public void visit(Statement_ReturnExpr stm) {
+		Struct st = stm.getExpr().node.struct;
+		Struct methRetSt = currMethObj.getType();
+		
+		// za enum
+		if(stm.getExpr().node.isExprSingleEnum && methRetSt != Tab.intType) {
+			st = stm.getExpr().node.enumTypeSt;
+		}
+		System.out.println("Expr tip: " + st.getKind() + " Meth ret tip: " + methRetSt.getKind());
+		if(!st.assignableTo(methRetSt)) {
+			report_error("Povratna vrednost se ne slaze sa tipom koji se vraca iz funkcije " + currMethObj.getName(), stm);
+			return;
+		}
+		
+	}
+	
+	// ================================== Statement_Break ==================================
+	@Override
+	public void visit(Statement_Break stm) {
+		if(swRecLevel == 0 && forRecLevel == 0) {
+			report_error("Nevalidno koriscenje 'break', izvan for i switch", stm);
+			return;
+		}
+	}
+	
+	// ================================== Statement_Continue ==================================
+	@Override
+	public void visit(Statement_Continue stm) {
+		if(forRecLevel == 0) {
+			report_error("Nevalidno koriscenje 'continue', izvan for", stm);
+			return;
+		}
+	}
+	// ================================== Statement_Switch ==================================
+	private int swRecLevel = 0;
+	private HashMap<Integer, HashSet<Integer>> caseMap = new HashMap<Integer, HashSet<Integer>>();
+	@Override
+	public void visit(SwitchBeginAndExpr switchBegin) {
+		swRecLevel++;
+		if(switchBegin.getExpr().node.struct != Tab.intType) {
+			report_error("Expr u switch mora biti int tipa", switchBegin);
+			return;
+		}
+	}
+	
+	@Override
+	public void visit(CaseBeginAndConst cs) {
+		if(!caseMap.containsKey(swRecLevel)) 
+			caseMap.put(swRecLevel, new HashSet<Integer>());
+		
+		
+		if(caseMap.get(swRecLevel).contains(cs.getVal())) {
+			report_error("Jedan switch ne sme imati istu case granu", cs);
+			return;
+		}
+		
+		caseMap.get(swRecLevel).add(cs.getVal());
+		
+		
+	}
+	
+	@Override
+	public void visit(Statement_Switch switchEnd) {
+		if(caseMap.containsKey(swRecLevel)) {
+			caseMap.remove(swRecLevel);
+		}
+		swRecLevel--;
+	}
+	
+	
+	
+	// ================================== Statement_For ==================================
+	private int forRecLevel = 0;
+	
+	@Override
+	public void visit(ForBegin forBegin) {
+		forRecLevel++;
+		
+	}
+	
+	
+	
+	@Override
+	public void visit(Statement_For forEnd) {
+		
+		forRecLevel--;
+		// implicitno podrzano
+//		if(forEnd.getOptionalCondition() instanceof OptionalCondition_Exist) {
+//			OptionalCondition_Exist oe = (OptionalCondition_Exist) forEnd.getOptionalCondition();
+//			
+//		}
+	}
+	
+	
+	// ================================== ActParams ================================== 						
+		ArrayList<Node> actParamsArrayList = new ArrayList<Node>();
+		@Override
+		public void visit(ActParams_Exist p) {
+			SyntaxNode sn = p.getParent();
+			Designator designator = null;
+			if(sn instanceof DesignatorStmt_Call) 
+				designator = ((DesignatorStmt_Call) sn).getDesignator();
+			else if(sn instanceof Factors_Call) 
+				designator = ((Factors_Call) sn).getDesignator();	
+			
+			else {
+				report_error("Prepoznata pogresna smena za call", p);
+				return;
+			}
+			Obj method = designator.node.obj;
+			if(method == Tab.noObj)
+				return;
+			
+			if(method.getLevel() != actParamsArrayList.size()) {
+				report_error("Broj stvarnih parametara nije isti pri pozivu funkcije: " + method.getName(), p);
+				return;
+			}
+			
+			Collection<Obj> locals = null;
+			if(method == currMethObj) 
+				// DIREKTNA REKURZIJA, JOS NIJE ULANCANO SYMBOLS
+				locals = Tab.currentScope().getLocals().symbols();
+			else 
+				locals = method.getLocalSymbols();
+			
+				
+			int i = 0;
+			for(Obj formalParam: locals) {
+				if(i==method.getLevel())break;
+				
+				Node actNode = actParamsArrayList.get(i);
+				Struct actSt = actNode.struct;
+				// za enum
+				if(actNode.isExprSingleEnum && formalParam.getType() != Tab.intType) {
+					actSt = actNode.enumTypeSt;
+				}
+				if(!actSt.compatibleWith(formalParam.getType())) {
+					report_error("Stvarni argument nije istog tipa kao formalni: "+formalParam.getName() ,  p);
+				}
+				
+				i++;
+			}
+			actParamsArrayList.clear();
+		}
+		@Override
+		public void visit(ActParams_E p) {
+			SyntaxNode sn = p.getParent();
+			Designator designator = null;
+			if(sn instanceof DesignatorStmt_Call) 
+				designator = ((DesignatorStmt_Call) sn).getDesignator();
+			else if(sn instanceof Factors_Call) 
+				designator = ((Factors_Call) sn).getDesignator();	
+			
+			else {
+				report_error("Prepoznata pogresna smena za call", p);
+				return;
+			}
+			Obj method = designator.node.obj;
+			if(method == Tab.noObj)
+				return;
+			
+			if(method.getLevel() != actParamsArrayList.size()) {
+				report_error("Broj stvarnih parametara nije isti pri pozivu funkcije: " + method.getName(), p);
+				return;
+			}
+			
+			
+		}
+		
+		@Override
+		public void visit(ActParamList p) {
+			actParamsArrayList.add(p.getExpr().node);
+		}
+		
+		@Override
+		public void visit(ActParam_Expr p) {
+			actParamsArrayList.add(p.getExpr().node);
+		}
 	
 	// ================================== DesignatorStatement ================================== 
 	
@@ -322,6 +550,8 @@ public class SemanticPass extends VisitorAdaptor {
 			report_error("Nevalidni tip kome se dodeljuje: " + o.getName(), dsAssign);
 			return;
 		}
+		
+		// zbog enuma
 		System.out.println("Is Expr Single Enum Type: " + dsAssign.getExpr().node.isExprSingleEnum);
 		Struct exprStruct = dsAssign.getExpr().node.struct; // u struct je tip expr
 		Struct desigStruct = dsAssign.getDesignator().node.obj.getType(); 
@@ -331,6 +561,7 @@ public class SemanticPass extends VisitorAdaptor {
 			
 		}
 		
+		//
 		System.out.println("Expr tip: " + exprStruct.getKind() + " Desig tip: " + desigStruct.getKind());
 		if(!exprStruct.assignableTo(desigStruct)) {
 			report_error("Nevalidna dodela simbolu: " + o.getName(), dsAssign);
@@ -379,6 +610,7 @@ public class SemanticPass extends VisitorAdaptor {
 	@Override
 	public void visit(DesignatorStmt_Call dsCAll) {
 		Obj o = dsCAll.getDesignator().node.obj;
+		
 		if(o == Tab.noObj)
 			return;
 		
@@ -389,6 +621,100 @@ public class SemanticPass extends VisitorAdaptor {
 		
 	}
 
+	
+	// ================================== Condition ==================================
+	@Override
+	public void visit(Condition cond) {
+		
+		if(cond.getCondTerms().struct!= boolTypeSt) {
+			report_error("Uslov nije bool tipa", cond);
+			cond.struct = Tab.noType;
+			return;
+		}
+		cond.struct = boolTypeSt;
+			
+	}
+	
+	//  ================================== OR ==================================
+	@Override
+	public void visit(CondTermsList condTerm) {
+		Struct left = condTerm.getCondTerms().struct;
+		Struct right = condTerm.getCondTerm().struct;
+		if(left != boolTypeSt || right != boolTypeSt) {
+			report_error("OR sa nebool vrednostima", condTerm);
+			condTerm.struct = Tab.noType;
+			return;	
+		}
+
+		condTerm.struct = boolTypeSt;
+	}
+	@Override
+	public void visit(CondTerms_Term condTerm) {
+		condTerm.struct = condTerm.getCondTerm().struct;
+	}
+	@Override
+	public void visit(CondTerm condTerm) {
+		condTerm.struct = condTerm.getCondFacts().struct;
+	}
+	
+	
+	
+	//  ================================== AND ==================================
+	@Override
+	public void visit(CondFactsList condFact) {
+		Struct left = condFact.getCondFacts().struct;
+		Struct right = condFact.getCondFact().struct;
+		if(left != boolTypeSt || right != boolTypeSt) {
+			report_error("AND sa nebool vrednostima", condFact);
+			condFact.struct = Tab.noType;
+			return;
+		}
+		condFact.struct = boolTypeSt;
+	}
+	@Override
+	public void visit(CondFacts_Fact condFact) {
+		condFact.struct = condFact.getCondFact().struct;
+	}
+	
+	// ================================== Relop ==================================
+	@Override
+	public void visit(CondFact_Relop condFact) {
+		Struct left = condFact.getNonTernary().node.struct;
+		Struct right = condFact.getNonTernary1().node.struct;
+	
+		if(!left.compatibleWith(right)) {
+			report_error("Logicki operandi nisu kompatibilni.", condFact);
+			condFact.struct = Tab.noType;
+			return;
+		}
+		
+		if(left.isRefType() || right.isRefType()) {
+			if(!(condFact.getRelop() instanceof Relop_Eq || condFact.getRelop() instanceof Relop_Ne)) {
+				report_error("Za nizove se koristi == ili !=", condFact);
+				condFact.struct = Tab.noType;
+				return;
+			}
+			
+		}
+		
+		condFact.struct = boolTypeSt;
+		
+		
+	}
+	
+	@Override
+	public void visit(CondFact_Term condFact) {
+		
+		if(condFact.getNonTernary().node.struct != boolTypeSt) {
+			report_error("Logicki operand nije bool tipa", condFact);
+			condFact.struct = Tab.noType;
+			return;
+		}
+		
+		condFact.struct = boolTypeSt;
+		
+		
+	}
 	// ================================== Expr ================================== 
 	
 	// ================================== Expr_Ternary ================================== 
@@ -396,9 +722,18 @@ public class SemanticPass extends VisitorAdaptor {
 	public void visit(Expr_Ternary tern) {
 		// provera??
 		tern.node = new Node();
-		tern.node.struct = boolTypeSt;
+		Struct expr1St  = tern.getExpr().node.struct;
+		Struct expr2St  = tern.getExpr().node.struct;
 		
+		if(!expr1St.equals(expr2St)) {
+			report_error("Tipovi expr kod ternarnog operatora moraju biti isti", tern);
+			tern.node.struct = Tab.noType;
+			return;
+		}
+		
+		tern.node.struct = expr1St; // moze bilo koji
 	}
+	
 	// ================================== Expr_NonTernary ================================== 
 	@Override 
 	public void visit(Expr_NonTernary nontern) {
@@ -432,6 +767,7 @@ public class SemanticPass extends VisitorAdaptor {
 	public void visit(Term term) {
 		term.node = new Node(term.getMulopFactors().node);
 	}
+	
 	// ================================== MulopFactors ==================================
 	@Override 
 	public void visit(MulopFactorsList fact) {
@@ -514,6 +850,15 @@ public class SemanticPass extends VisitorAdaptor {
 	@Override
 	public void visit(Factors_Designator fact) {
 		fact.node = new Node();
+		if(fact.getDesignator().node.obj.getKind() == Obj.Meth || 
+				fact.getDesignator().node.obj.getKind() == Obj.Prog || 
+				fact.getDesignator().node.obj.getKind() == Obj.Type) {
+			
+			report_error("Nevalidna upotreba simbola kao faktor: " + fact.getDesignator().node.obj.getName(), fact);
+			fact.node.obj= Tab.noObj;
+			
+			return;
+		}
 		if(fact.getDesignator().node.isExprSingleEnum) {
 			fact.node.enumTypeSt = fact.getDesignator().node.enumTypeSt; 
 			fact.node.struct = Tab.intType; // ovo je tip za expr
@@ -523,6 +868,7 @@ public class SemanticPass extends VisitorAdaptor {
 		
 //		 System.out.println(fact.struct.getKind());// problem jer vraca tip struct za element struct
 	}
+	
 	@Override
 	public void visit(Factors_Call fact) {
 		fact.node = new Node();
@@ -545,13 +891,12 @@ public class SemanticPass extends VisitorAdaptor {
 			fact.node.struct = Tab.intType; // ovo je tip za expr
 			fact.node.isExprSingleEnum =  true; 
 		}else
-		// kod metoda ovo je povratna vrednost
-		fact.node.struct = o.getType(); // enum type ako fja vraca enum
+			// kod metoda ovo je povratna vrednost
+			fact.node.struct = o.getType(); // enum type ako fja vraca enum
 		
 	}
 	
 	// ================================== Designator ================================== 
-	
 	
 	// ================================== Designator_Ident ================================== 
 	// u polje obj ubacim tip designatora, nadklase ce proveravati konteksne uslove
@@ -564,15 +909,17 @@ public class SemanticPass extends VisitorAdaptor {
 			designator.node.obj = Tab.noObj;
 			return;
 		}
+		
+			
 		designator.node.obj = o; 
 		if(o.getType().getKind() == Struct.Enum) {
+			
 			designator.node.enumTypeSt = o.getType(); // upisem odakle potice ovaj int
 			designator.node.isExprSingleEnum = true;
 		}
 		
 		
 	}
-	
 	
 	// ================================== Designator_Array ================================== 
 	@Override
@@ -622,7 +969,6 @@ public class SemanticPass extends VisitorAdaptor {
 	}
 	
 	// ================================== Designator_IdentDotIdent ================================== 
-	
 	@Override
 	public void visit(Designator_IdentDotIdent designator) {
 		designator.node = new Node();
@@ -652,7 +998,6 @@ public class SemanticPass extends VisitorAdaptor {
 		
 		report_error("Simbol: " + designator.getField() + " ne postoji u nabrajanju: " + designator.getName(), designator);
 	}
-	
 	
 	// ================================== Designator_Length ================================== 
 	@Override

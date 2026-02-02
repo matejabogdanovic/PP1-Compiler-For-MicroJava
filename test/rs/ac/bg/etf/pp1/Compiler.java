@@ -69,9 +69,10 @@ public class Compiler {
 			
 			log.info("===================================");
 			
-				Tab.dump();
+//				Tab.dump();
 			} catch (Exception e) {
 				// TODO: handle exception
+				p.errorDetected = true;
 			}
 			
 			

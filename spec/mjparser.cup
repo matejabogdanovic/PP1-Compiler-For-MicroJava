@@ -75,15 +75,23 @@ nonterminal	Program, Decls, Decl, MethodDecls,
 			Statement, StatementList, PrintParams, 
 			ActParams, ActParam, 
 			DesignatorStatement,   
-			UnaryMinus, CondFact, Type,
-			Condition, CondTerms, CondTerm, CondFacts, 
+			UnaryMinus, Type,
+			
 			Addop, Mulop, Relop,
 			OptionalElse, Cases, Case, OptionalDesignatorStatement, OptionalCondition;
 
+
+
 nonterminal ProgramName, MethodDeclRetName;
+
 nonterminal rs.ac.bg.etf.pp1.Node Designator, DesignatorArrayName;	
 
-nonterminal rs.ac.bg.etf.pp1.Node Expr, NonTernary, AddopTerms, Term, MulopFactors, Factor, Factors;		
+nonterminal rs.ac.bg.etf.pp1.Node Expr, NonTernary, AddopTerms, Term, MulopFactors, Factor, Factors;
+
+nonterminal  rs.etf.pp1.symboltable.concepts.Struct CondFact, CondFacts, CondTerm, CondTerms, Condition;
+
+nonterminal CaseBeginAndConst, SwitchBeginAndExpr, ForBegin;
+		
 precedence left ELSE;
 
 
@@ -197,12 +205,16 @@ Statement ::= 	(Statement_Desig) DesignatorStatement SEMICOLON
 				|
 				(Statement_Continue) CONTINUE SEMICOLON
 				|
-				(Statement_Switch) SWITCH LPAREN Expr RPAREN LBRACE Cases RBRACE
+				(Statement_Switch) SwitchBeginAndExpr LBRACE Cases RBRACE
 				|
-				(Statement_For) FOR LPAREN OptionalDesignatorStatement SEMICOLON OptionalCondition SEMICOLON OptionalDesignatorStatement RPAREN
+				(Statement_For) ForBegin LPAREN OptionalDesignatorStatement SEMICOLON OptionalCondition SEMICOLON OptionalDesignatorStatement RPAREN Statement
 				|
 				(Statement_Statements) LBRACE Statements RBRACE
 				;
+
+SwitchBeginAndExpr ::= (SwitchBeginAndExpr) SWITCH LPAREN Expr RPAREN ;
+
+ForBegin ::= (ForBegin) FOR;
 
 OptionalDesignatorStatement ::= (OptionalDesignatorStatement_Exist) DesignatorStatement
 								|
@@ -221,8 +233,10 @@ Cases ::= 	(Cases_Exist) Cases Case
 			| 
 			(Cases_E) /* epsilon */;
 
-Case ::= (Case) CASE NUMBER COLON Statements;
-			
+Case ::= (Case)  CaseBeginAndConst COLON Statements;
+
+CaseBeginAndConst ::= (CaseBeginAndConst) CASE NUMBER:val;
+		
 PrintParams ::= (PrintParamsList) PrintParams COMMA NUMBER 
 				| 
 				(PrintParams_E) /* epsilon */;
@@ -263,6 +277,7 @@ DesignatorArrayName	::= (DesignatorArrayName) IDENT:name;
 // ================================== Expr ================================== 
 // CONDITION SE NIKAD NE SME DA SE PREPOZNA KAO TERNARY JER JE DESNO ASOCIJATIVNO
 Expr ::= 	(Expr_Ternary) Condition QUESTIONMARK Expr COLON Expr
+
 			|
 			(Expr_NonTernary)	NonTernary 
 			;
