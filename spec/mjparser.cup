@@ -82,15 +82,17 @@ nonterminal	Program, Decls, Decl, MethodDecls,
 
 
 
-nonterminal ProgramName, MethodDeclRetName;
+nonterminal ProgramName;
 
 nonterminal rs.ac.bg.etf.pp1.Node Designator, DesignatorArrayName;	
-
 nonterminal rs.ac.bg.etf.pp1.Node Expr, NonTernary, AddopTerms, Term, MulopFactors, Factor, Factors;
-
 nonterminal  rs.etf.pp1.symboltable.concepts.Struct CondFact, CondFacts, CondTerm, CondTerms, Condition;
 
+nonterminal rs.etf.pp1.symboltable.concepts.Obj MethodDeclRetName;
+
 nonterminal CaseBeginAndConst, SwitchBeginAndExpr, ForBegin;
+		
+
 		
 precedence left ELSE;
 

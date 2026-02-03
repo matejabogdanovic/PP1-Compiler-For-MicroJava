@@ -203,6 +203,9 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 		currMethFormalParamCnt = 0;
 		currMethObj = Tab.insert(Obj.Meth, meth.getName(), currTypeSt);
 		
+		// code
+		meth.obj = currMethObj;
+		
 		Tab.openScope();
 	}
 	
@@ -222,6 +225,10 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 		
 		currMethFormalParamCnt = 0;
 		currMethObj = Tab.insert(Obj.Meth, meth.getName(), Tab.noType);
+		
+		// code
+		meth.obj = currMethObj;
+		
 		Tab.openScope();	
 	}
 	
@@ -350,7 +357,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 		
 	}
 	// ================================== Statement_Print ==================================
-		@Override
+	@Override
 	public void visit(Statement_Print stm) {
 		Struct st = stm.getExpr().node.struct;
 			
@@ -881,6 +888,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 			
 			return;
 		}
+		
 		if(fact.getDesignator().node.isExprSingleEnum) {
 			fact.node.enumTypeSt = fact.getDesignator().node.enumTypeSt; 
 			fact.node.struct = Tab.intType; // ovo je tip za expr

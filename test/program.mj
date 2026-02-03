@@ -6,9 +6,10 @@ enum E {A, B}
 {
 
 	void main()
+	int a, b; char c[];
 	{
 	
-		print(pi);
+		print(pi, 3);
 	
 	}
 
