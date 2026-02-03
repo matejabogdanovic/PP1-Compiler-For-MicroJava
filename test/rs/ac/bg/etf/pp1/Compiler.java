@@ -57,7 +57,7 @@ public class Compiler {
 			boolObj.setLevel(-1);
 			
 			// Semanticka analiza
-			SemanticPass v = new SemanticPass();
+			SemanticAnalyzer v = new SemanticAnalyzer();
 			try {
 			
 			prog.traverseBottomUp(v); 
@@ -69,7 +69,7 @@ public class Compiler {
 			
 			log.info("===================================");
 			
-//				Tab.dump();
+				Tab.dump();
 			} catch (Exception e) {
 				// TODO: handle exception
 				p.errorDetected = true;

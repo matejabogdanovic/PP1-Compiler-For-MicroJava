@@ -18,7 +18,9 @@ import java_cup.internal_error;
 import rs.etf.pp1.symboltable.*;
 import rs.etf.pp1.symboltable.concepts.*;
 import rs.etf.pp1.symboltable.structure.SymbolDataStructure;
-public class SemanticPass extends VisitorAdaptor {
+import rs.etf.pp1.symboltable.visitors.DumpSymbolTableVisitor;
+import rs.etf.pp1.symboltable.visitors.SymbolTableVisitor;
+public class SemanticAnalyzer extends VisitorAdaptor {
 	
 	
 	
@@ -503,7 +505,7 @@ public class SemanticPass extends VisitorAdaptor {
 		}
 	}
 	
-	void parseActParams(Obj method,SyntaxNode sn,ActParamsParser parser) {
+	void parseActParams(Obj method, SyntaxNode sn, ActParamsParser parser) {
 
 		ArrayList<Node> actParamsArrayList = parser.actParsArrayList;
 				
@@ -522,6 +524,8 @@ public class SemanticPass extends VisitorAdaptor {
 			locals = method.getLocalSymbols();
 
 		int i = 0;
+		DumpSymbolTableVisitor visitor = new DumpSymbolTableVisitor();
+
 		for(Obj formalParam: locals) {
 			if(i==method.getLevel())break;
 					
@@ -534,7 +538,10 @@ public class SemanticPass extends VisitorAdaptor {
 			if(!actSt.assignableTo(formalParam.getType())) {
 				report_error("Stvarni argument nije istog tipa kao formalni: "+formalParam.getName() ,  sn);
 			}
-					
+			
+			visitor.visitObjNode(formalParam);
+			report_info("Upotreba formalnog parametra (" + formalParam.getName()+ ") metode "+ method.getName()+": **"+ visitor.getOutput()+"**", sn);
+		
 			i++;
 		}	
 	}
@@ -937,6 +944,30 @@ public class SemanticPass extends VisitorAdaptor {
 			designator.node.enumTypeSt = o.getType(); // upisem odakle potice ovaj int
 			designator.node.isExprSingleEnum = true;
 		}
+		DumpSymbolTableVisitor visitor = new DumpSymbolTableVisitor();
+		visitor.visitObjNode(o);
+		switch (o.getKind()) {
+		case Obj.Con:
+			report_info("Pristup simbolickoj konstanti (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
+			break;
+			
+		case Obj.Var:
+			if(o.getLevel() == 0) 
+				report_info("Pristup globalnoj promenljivi (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
+			else 
+				report_info("Pristup lokalnoj promenljivi (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
+			
+			break;
+			
+		case Obj.Meth:
+			report_info("Poziv globalne funkcije (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
+			break;
+			
+		default:
+			break;
+		}
+		
+				
 		
 		
 	}
@@ -965,6 +996,10 @@ public class SemanticPass extends VisitorAdaptor {
 			designator.node.enumTypeSt = o.getType().getElemType(); // upisem odakle potice ovaj int
 			designator.node.isExprSingleEnum = true;
 		}
+		
+		DumpSymbolTableVisitor visitor = new DumpSymbolTableVisitor();
+		visitor.visitObjNode(o);
+		report_info("Pristup elementu niza (" + designator.node.obj .getName() + "): **"+ visitor.getOutput()+"**", designator);
 
 	}
 	

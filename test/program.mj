@@ -2,7 +2,7 @@ program Prog
 const int ci = 1;
 enum Enum1 {JEDAN=1, DVA, TRI, PET=5}
 enum Enum2 {JEDAN=1, DVA, TRI, PET=5}
-
+int glb;
 
 {
 
@@ -46,8 +46,8 @@ enum Enum2 {JEDAN=1, DVA, TRI, PET=5}
 	
 	{
 	
-		f2(f2(e1, b ,2), true, f2(1, false, 6));
-		
+		ne2[1] = v(ci, e2);
+		if(glb == 1) return;
 		return;
 	}
 
