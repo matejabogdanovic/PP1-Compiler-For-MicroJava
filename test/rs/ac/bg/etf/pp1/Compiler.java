@@ -17,7 +17,7 @@ import rs.ac.bg.etf.pp1.ast.*;
 import rs.ac.bg.etf.pp1.util.Log4JUtils;
 import rs.etf.pp1.symboltable.*;
 import rs.etf.pp1.symboltable.concepts.*;
-//import rs.etf.pp1.mj.runtime.Code;
+import rs.etf.pp1.mj.runtime.Code;
 //import rs.etf.pp1.symboltable.Tab;
 
 
@@ -33,8 +33,13 @@ public class Compiler {
 		Logger log = Logger.getLogger(Compiler.class);
 		
 		Reader br = null;
+		
+		final String programName = "test/program.mj";
+		
+		
+		final boolean useArgumentsIfAvailable = false;
 		try {
-			File sourceCode = new File("test/program.mj");
+			File sourceCode = new File(args.length > 0 && useArgumentsIfAvailable ? args[0] : programName);
 			log.info("Compiling source file: " + sourceCode.getAbsolutePath());
 			
 			br = new BufferedReader(new FileReader(sourceCode));
@@ -79,15 +84,18 @@ public class Compiler {
 			if(!p.errorDetected 
 					&& v.passed()
 					){
-//				File objFile = new File("test/program.obj");
-//				if(objFile.exists()) objFile.delete();
 				
-//				CodeGenerator codeGenerator = new CodeGenerator();
-//				prog.traverseBottomUp(codeGenerator);
-//				Code.dataSize = v.nVars;
-//				Code.mainPc = codeGenerator.getMainPc();
-//				Code.write(new FileOutputStream(objFile));
-				log.info("Parsiranje uspesno zavrseno!");
+				File objFile = new File(
+						args.length > 1 && useArgumentsIfAvailable ? args[1] : (programName.substring(0, programName.length()-3) + ".obj")
+						);
+				if(objFile.exists()) objFile.delete();
+				
+				CodeGenerator codeGenerator = new CodeGenerator();
+				prog.traverseBottomUp(codeGenerator);
+				Code.dataSize = v.nVars;
+				Code.mainPc = codeGenerator.getMainPc();
+				Code.write(new FileOutputStream(objFile));
+				log.info("Uspesno zavrseno!");
 			}else{
 				log.error("Parsiranje NIJE uspesno zavrseno!");
 			}

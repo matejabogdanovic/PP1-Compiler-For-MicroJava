@@ -2,16 +2,16 @@
 
 program test301
 
-
+enum Broj { NULA, JEDAN, PET=5, DESET=10}
 
 const int nula = 0;
 const int jedan = 1;
 const int pet = 5;
-enum Broj { NULA, JEDAN, PET=5, DESET=10}
+
 int niz[];
 char nizch[];
 
-int a, b, c;
+int a;
 	
 {
 	void main()	
@@ -64,7 +64,7 @@ int a, b, c;
 		print(bt ? bodovi : bodovi + 10);
 		print(false ? bodovi + 20 : bodovi + 30);
 		print(bodovi > 10 ? '+' : '-');
-		print( a ? b:c ? '+' : '-');
+		
 	}
 }
 

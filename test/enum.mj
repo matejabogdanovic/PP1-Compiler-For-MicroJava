@@ -1,4 +1,63 @@
 program Prog
+const int ci = 1;
+enum Enum1 {JEDAN=1, DVA, TRI, PET=5}
+enum Enum2 {JEDAN=1, DVA, TRI, PET=5}
+int glb;
+
+{
+
+	Enum2 v(	int xx, Enum2 exxn){
+	
+		return exxn;
+	}
+	
+	int x(int niz[]) 	
+	int i;
+	char c;
+	bool b;
+	int ni[];
+	char nc[];
+	bool nb[];
+	Enum1 e1;
+	Enum1 ne1[];
+	Enum2 e2;
+	Enum2 ne2[]; {
+		if(ne1[1]==ci || c=='c' && b==true)
+		print( ne1[1]==ci || c=='c' && b==true && b ? b : c );
+		
+		
+		return v(i, e2) + 1+1;	
+	}
+
+	int f1(int x){return x;}
+	int f2( int x, bool b, int g ) int a; {return f2(f2(x, b, g), b, f2(x, b, g)) + a + 1;}
+	void main()
+	int i;
+	char c;
+	bool b;
+	int ni[];
+	char nc[];
+	bool nb[];
+	Enum1 e1;
+	Enum1 ne1[];
+	Enum2 e2;
+	Enum2 ne2[];
+	
+	
+	{
+	
+		ne2[1] = v(ci, e2);
+		if(glb == 1) return;
+		return;
+	}
+
+}
+
+
+
+
+
+program Prog
 
 const int CI = 3;
 const bool CB = true;

@@ -2,26 +2,21 @@ package rs.ac.bg.etf.pp1;
 
 import rs.ac.bg.etf.pp1.ast.*;
 
-import java.security.cert.TrustAnchor;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
+import java.util.HashSet;	
 import java.util.Stack;
-
-import javax.swing.text.TabableView;
 
 import org.apache.log4j.Logger;
 
 import java_cup.internal_error;
 import rs.etf.pp1.symboltable.*;
 import rs.etf.pp1.symboltable.concepts.*;
-import rs.etf.pp1.symboltable.structure.SymbolDataStructure;
 import rs.etf.pp1.symboltable.visitors.DumpSymbolTableVisitor;
-import rs.etf.pp1.symboltable.visitors.SymbolTableVisitor;
+
 public class SemanticAnalyzer extends VisitorAdaptor {
-	
 	
 	
 	
@@ -52,11 +47,14 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 	}
 	
 	// Semantic Pass
+	public int nVars = 0;
+	private static final boolean printUsage = false;
+	
 	private Struct boolTypeSt = Tab.find("bool").getType();
 	
-	private boolean mainFound = false;
 	// ================================== Program ================================== 
 	private Obj currProgramObj;
+	private boolean mainFound = false;
 	
 	@Override
 	public void visit(ProgramName programName) {
@@ -67,7 +65,9 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 	
 	@Override
 	public void visit(Program program) {
-
+		nVars = Tab.currentScope().getnVars();
+		
+		
 		Tab.chainLocalSymbols(currProgramObj);
 		Tab.closeScope();
 		currProgramObj = null;
@@ -538,10 +538,10 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 			if(!actSt.assignableTo(formalParam.getType())) {
 				report_error("Stvarni argument nije istog tipa kao formalni: "+formalParam.getName() ,  sn);
 			}
-			
-			visitor.visitObjNode(formalParam);
-			report_info("Upotreba formalnog parametra (" + formalParam.getName()+ ") metode "+ method.getName()+": **"+ visitor.getOutput()+"**", sn);
-		
+			if(printUsage) {
+				visitor.visitObjNode(formalParam);
+				report_info("Upotreba formalnog parametra (" + formalParam.getName()+ ") metode "+ method.getName()+": **"+ visitor.getOutput()+"**", sn);
+			}
 			i++;
 		}	
 	}
@@ -944,29 +944,31 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 			designator.node.enumTypeSt = o.getType(); // upisem odakle potice ovaj int
 			designator.node.isExprSingleEnum = true;
 		}
-		DumpSymbolTableVisitor visitor = new DumpSymbolTableVisitor();
-		visitor.visitObjNode(o);
-		switch (o.getKind()) {
-		case Obj.Con:
-			report_info("Pristup simbolickoj konstanti (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
-			break;
-			
-		case Obj.Var:
-			if(o.getLevel() == 0) 
-				report_info("Pristup globalnoj promenljivi (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
-			else 
-				report_info("Pristup lokalnoj promenljivi (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
-			
-			break;
-			
-		case Obj.Meth:
-			report_info("Poziv globalne funkcije (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
-			break;
-			
-		default:
-			break;
-		}
 		
+		if(printUsage) {
+			DumpSymbolTableVisitor visitor = new DumpSymbolTableVisitor();
+			visitor.visitObjNode(o);
+			switch (o.getKind()) {
+			case Obj.Con:
+				report_info("Pristup simbolickoj konstanti (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
+				break;
+				
+			case Obj.Var:
+				if(o.getLevel() == 0) 
+					report_info("Pristup globalnoj promenljivi (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
+				else 
+					report_info("Pristup lokalnoj promenljivi (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
+				
+				break;
+				
+			case Obj.Meth:
+				report_info("Poziv globalne funkcije (" + o.getName() + "): **"+ visitor.getOutput()+"**", designator);
+				break;
+				
+			default:
+				break;
+			}
+		}
 				
 		
 		
@@ -996,11 +998,11 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 			designator.node.enumTypeSt = o.getType().getElemType(); // upisem odakle potice ovaj int
 			designator.node.isExprSingleEnum = true;
 		}
-		
-		DumpSymbolTableVisitor visitor = new DumpSymbolTableVisitor();
-		visitor.visitObjNode(o);
-		report_info("Pristup elementu niza (" + designator.node.obj .getName() + "): **"+ visitor.getOutput()+"**", designator);
-
+		if(printUsage) {
+			DumpSymbolTableVisitor visitor = new DumpSymbolTableVisitor();
+			visitor.visitObjNode(o);
+			report_info("Pristup elementu niza (" + designator.node.obj .getName() + "): **"+ visitor.getOutput()+"**", designator);
+		}
 	}
 	
 	@Override
