@@ -72,8 +72,8 @@ nonterminal	Program, Decls, Decl, MethodDecls,
 			MethodDecl, FormParams, VarDecls, Statements, 
 			FormParam, FormParamDecl,
 			VarDeclList,
-			Statement, StatementList, PrintParams, 
-			ActParams, ActParam, 
+			Statement, StatementList, OptionalPrintParam, 
+			ActParams, ActParam, ActParamsBegin, ActParamMore, 
 			DesignatorStatement,   
 			UnaryMinus, Type,
 			
@@ -193,7 +193,7 @@ Statement ::= 	(Statement_Desig) DesignatorStatement SEMICOLON
 				|
 				(Statement_Read) READ LPAREN Designator RPAREN SEMICOLON
 				|
-				(Statement_Print) PRINT LPAREN Expr PrintParams RPAREN SEMICOLON
+				(Statement_Print) PRINT LPAREN Expr OptionalPrintParam RPAREN SEMICOLON
 				| 
 				(Statement_ReturnExpr) RETURN Expr SEMICOLON
 				|
@@ -237,9 +237,9 @@ Case ::= (Case)  CaseBeginAndConst COLON Statements;
 
 CaseBeginAndConst ::= (CaseBeginAndConst) CASE NUMBER:val;
 		
-PrintParams ::= (PrintParamsList) PrintParams COMMA NUMBER 
+OptionalPrintParam ::= (OptionalPrintParam_Exist) COMMA NUMBER:val
 				| 
-				(PrintParams_E) /* epsilon */;
+				(OptionalPrintParam_E) /* epsilon */;
 
 // ================================== DesignatorStatement ================================== 
 DesignatorStatement ::= (DesignatorStmt_Assign) Designator EQUAL Expr 
@@ -254,14 +254,19 @@ DesignatorStatement ::= (DesignatorStmt_Assign) Designator EQUAL Expr
 						// {: parser.report_error("Oporavak od greske u DesignatorStatement linija: " + eleft, null); :}
 						;
 
-// ================================== ActParams ================================== 						
-ActParams ::= 	(ActParams_Exist) ActParam
+// ================================== ActParams ================================== 	
+	
+ActParams ::= 	(ActParams_Exist) ActParamsBegin ActParam ActParamMore
 				| 
-				(ActParams_E) /* epsilon */;
+				(ActParams_E) ActParamsBegin;
 				
-ActParam ::= 	(ActParamList) ActParam COMMA Expr
-				| 
-				(ActParam_Expr) Expr;
+ActParamsBegin ::= 	(ActParamsBegin)	/* epsilon */;		
+
+ActParamMore ::= 	(ActParamMore_Exist) COMMA ActParam ActParamMore
+					|
+					(ActParamMore_E) /* epsilon */;
+					
+ActParam ::= 	(ActParam) Expr;
 
 // ================================== Designator ================================== 					
 Designator ::= 	(Designator_Ident) IDENT:name 

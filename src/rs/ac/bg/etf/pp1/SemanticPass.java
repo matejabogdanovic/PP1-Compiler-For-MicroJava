@@ -8,6 +8,9 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.Stack;
+
+import javax.swing.text.TabableView;
 
 import org.apache.log4j.Logger;
 
@@ -16,6 +19,10 @@ import rs.etf.pp1.symboltable.*;
 import rs.etf.pp1.symboltable.concepts.*;
 import rs.etf.pp1.symboltable.structure.SymbolDataStructure;
 public class SemanticPass extends VisitorAdaptor {
+	
+	
+	
+	
 	// Init
 	boolean errorDetected = false;
 	Logger log = Logger.getLogger(getClass());
@@ -175,7 +182,7 @@ public class SemanticPass extends VisitorAdaptor {
 	// ================================== MethodDecl ================================== 
 	private Obj currMethObj;
 	private int currMethFormalParamCnt;
-	
+	private boolean returnHappened;
 	@Override
 	public void visit(MethodDeclRetName_T meth) {
 
@@ -190,9 +197,10 @@ public class SemanticPass extends VisitorAdaptor {
 			return;
 		}
 			
-		
+		returnHappened = false;
 		currMethFormalParamCnt = 0;
 		currMethObj = Tab.insert(Obj.Meth, meth.getName(), currTypeSt);
+		
 		Tab.openScope();
 	}
 	
@@ -208,6 +216,8 @@ public class SemanticPass extends VisitorAdaptor {
 		if(meth.getName().equals("main")) 
 			mainFound = true;
 		
+		returnHappened = true; // jer nam nije bitno dal ima return ili ne
+		
 		currMethFormalParamCnt = 0;
 		currMethObj = Tab.insert(Obj.Meth, meth.getName(), Tab.noType);
 		Tab.openScope();	
@@ -219,6 +229,12 @@ public class SemanticPass extends VisitorAdaptor {
 		currMethObj.setLevel(currMethFormalParamCnt);
 		Tab.chainLocalSymbols(currMethObj);
 		Tab.closeScope();
+		
+		if(!returnHappened) {
+			report_error("Funkcija nema return: " +currMethObj.getName(), methDecl);
+		}
+		
+		returnHappened = false;
 		currMethObj = null;
 	}
 	
@@ -349,18 +365,26 @@ public class SemanticPass extends VisitorAdaptor {
 		
 		
 	// ================================== Statement_Return ==================================
+		
 	@Override
 	public void visit(Statement_Return stm) {
+		returnHappened = true;
 		if(!currMethObj.getType().equals(Tab.noType)) {
-			report_error("Povratna vrednost funkcije mora biti void: " + currMethObj.getName(),  stm);
+			report_error("Funkcija ima povratnu vrednost a vraceno je void: " + currMethObj.getName(),  stm);
 		}
 	}
 	
 	@Override
 	public void visit(Statement_ReturnExpr stm) {
+		returnHappened = true;
 		Struct st = stm.getExpr().node.struct;
 		Struct methRetSt = currMethObj.getType();
 		
+		
+		if(currMethObj.getType().equals(Tab.noType)) {
+			report_error("Funkcija ne sme vracati nista jer void: " + currMethObj.getName(),  stm);
+			return;
+		}
 		// za enum
 		if(stm.getExpr().node.isExprSingleEnum && methRetSt != Tab.intType) {
 			st = stm.getExpr().node.enumTypeSt;
@@ -451,91 +475,70 @@ public class SemanticPass extends VisitorAdaptor {
 	}
 	
 	
-	// ================================== ActParams ================================== 						
-		ArrayList<Node> actParamsArrayList = new ArrayList<Node>();
-		@Override
-		public void visit(ActParams_Exist p) {
-			SyntaxNode sn = p.getParent();
-			Designator designator = null;
-			if(sn instanceof DesignatorStmt_Call) 
-				designator = ((DesignatorStmt_Call) sn).getDesignator();
-			else if(sn instanceof Factors_Call) 
-				designator = ((Factors_Call) sn).getDesignator();	
-			
-			else {
-				report_error("Prepoznata pogresna smena za call", p);
-				return;
-			}
-			Obj method = designator.node.obj;
-			if(method == Tab.noObj)
-				return;
-			
-			if(method.getLevel() != actParamsArrayList.size()) {
-				report_error("Broj stvarnih parametara nije isti pri pozivu funkcije: " + method.getName(), p);
-				return;
-			}
-			
-			Collection<Obj> locals = null;
-			if(method == currMethObj) 
-				// DIREKTNA REKURZIJA, JOS NIJE ULANCANO SYMBOLS
-				locals = Tab.currentScope().getLocals().symbols();
-			else 
-				locals = method.getLocalSymbols();
-			
-				
-			int i = 0;
-			for(Obj formalParam: locals) {
-				if(i==method.getLevel())break;
-				
-				Node actNode = actParamsArrayList.get(i);
-				Struct actSt = actNode.struct;
-				// za enum
-				if(actNode.isExprSingleEnum && formalParam.getType() != Tab.intType) {
-					actSt = actNode.enumTypeSt;
-				}
-				if(!actSt.compatibleWith(formalParam.getType())) {
-					report_error("Stvarni argument nije istog tipa kao formalni: "+formalParam.getName() ,  p);
-				}
-				
-				i++;
-			}
-			actParamsArrayList.clear();
-		}
-		@Override
-		public void visit(ActParams_E p) {
-			SyntaxNode sn = p.getParent();
-			Designator designator = null;
-			if(sn instanceof DesignatorStmt_Call) 
-				designator = ((DesignatorStmt_Call) sn).getDesignator();
-			else if(sn instanceof Factors_Call) 
-				designator = ((Factors_Call) sn).getDesignator();	
-			
-			else {
-				report_error("Prepoznata pogresna smena za call", p);
-				return;
-			}
-			Obj method = designator.node.obj;
-			if(method == Tab.noObj)
-				return;
-			
-			if(method.getLevel() != actParamsArrayList.size()) {
-				report_error("Broj stvarnih parametara nije isti pri pozivu funkcije: " + method.getName(), p);
-				return;
-			}
-			
-			
-		}
-		
-		@Override
-		public void visit(ActParamList p) {
-			actParamsArrayList.add(p.getExpr().node);
-		}
-		
-		@Override
-		public void visit(ActParam_Expr p) {
-			actParamsArrayList.add(p.getExpr().node);
-		}
+	// ================================== ActParams ================================== 	
 	
+	class ActParamsParser extends VisitorAdaptor {
+		ArrayList<Node> actParsArrayList;
+		Stack<ArrayList<Node>> stack = new Stack<>();
+		
+		
+		@Override
+		public void visit(ActParamsBegin ActParamsBegin) {
+			stack.add(new ArrayList<Node>());
+		}
+		
+		@Override
+		public void visit(ActParams_Exist par) {
+			actParsArrayList = stack.pop();
+		}
+		
+		@Override
+		public void visit(ActParams_E par) {
+			actParsArrayList = stack.pop();
+		}
+		
+		@Override
+		public void visit(ActParam par) {
+			stack.peek().add(par.getExpr().node);
+		}
+	}
+	
+	void parseActParams(Obj method,SyntaxNode sn,ActParamsParser parser) {
+
+		ArrayList<Node> actParamsArrayList = parser.actParsArrayList;
+				
+		if(method.getLevel() != actParamsArrayList.size()) {
+			System.out.println(method.getLevel() +" "+actParamsArrayList.size());
+			report_error("Broj stvarnih parametara nije isti pri pozivu funkcije: " + method.getName(), sn);
+			
+			return;
+		}
+				
+		Collection<Obj> locals = null;
+		if(method == currMethObj) 
+			// DIREKTNA REKURZIJA, JOS NIJE ULANCANO SYMBOLS
+			locals = Tab.currentScope().getLocals().symbols();
+		else 
+			locals = method.getLocalSymbols();
+
+		int i = 0;
+		for(Obj formalParam: locals) {
+			if(i==method.getLevel())break;
+					
+			Node actNode = actParamsArrayList.get(i);
+			Struct actSt = actNode.struct;
+			// za enum
+			if(actNode.isExprSingleEnum && formalParam.getType() != Tab.intType) {
+				actSt = actNode.enumTypeSt;
+			}
+			if(!actSt.assignableTo(formalParam.getType())) {
+				report_error("Stvarni argument nije istog tipa kao formalni: "+formalParam.getName() ,  sn);
+			}
+					
+			i++;
+		}	
+	}
+
 	// ================================== DesignatorStatement ================================== 
 	
 	// ================================== DesignatorStmt_Assign ================================== 
@@ -609,16 +612,19 @@ public class SemanticPass extends VisitorAdaptor {
 	// ================================== DesignatorStmt_Call ================================== 
 	@Override
 	public void visit(DesignatorStmt_Call dsCAll) {
-		Obj o = dsCAll.getDesignator().node.obj;
+		Obj method = dsCAll.getDesignator().node.obj;
 		
-		if(o == Tab.noObj)
+		if(method == Tab.noObj)
 			return;
 		
-		if(o.getKind() != Obj.Meth) {
-			report_error("Simbol mora biti globalna funkcija glavnog programa: " + o.getName(), dsCAll);
+		if(method.getKind() != Obj.Meth) {
+			report_error("Simbol mora biti globalna funkcija glavnog programa: " + method.getName(), dsCAll);
 			return;
 		}	
-		
+		// params
+		ActParamsParser parser = new ActParamsParser();
+		dsCAll.getActParams().traverseBottomUp(parser);
+		parseActParams(method, dsCAll, parser);
 	}
 
 	
@@ -695,6 +701,15 @@ public class SemanticPass extends VisitorAdaptor {
 				return;
 			}
 			
+		}
+		
+		// ? potrebno
+		if((left != Tab.intType && right != Tab.intType) &&
+				!(condFact.getRelop() instanceof Relop_Eq || condFact.getRelop() instanceof Relop_Ne)) {
+			
+			report_error("Neint operandi se mogu porediti samo na == ili !=", condFact);
+			condFact.struct = Tab.noType;
+			return;
 		}
 		
 		condFact.struct = boolTypeSt;
@@ -872,16 +887,16 @@ public class SemanticPass extends VisitorAdaptor {
 	@Override
 	public void visit(Factors_Call fact) {
 		fact.node = new Node();
-		Obj o = fact.getDesignator().node.obj;
-		if(o == Tab.noObj) {
+		Obj method = fact.getDesignator().node.obj;
+		if(method == Tab.noObj) {
 //			report_error("Simbol faktor ne postoji " + o.getName(), fact);
 			fact.node.struct = Tab.noType;
 			return;
 		}
 			
 		
-		if(o.getKind() != Obj.Meth) {
-			report_error("Simbol faktor mora biti globalna funkcija glavnog programa: " + o.getName(), fact);
+		if(method.getKind() != Obj.Meth) {
+			report_error("Simbol faktor mora biti globalna funkcija glavnog programa: " + method.getName(), fact);
 			fact.node.struct = Tab.noType;
 			return;
 		}	
@@ -892,8 +907,13 @@ public class SemanticPass extends VisitorAdaptor {
 			fact.node.isExprSingleEnum =  true; 
 		}else
 			// kod metoda ovo je povratna vrednost
-			fact.node.struct = o.getType(); // enum type ako fja vraca enum
+			fact.node.struct = method.getType(); // enum type ako fja vraca enum
 		
+		
+		// params
+		ActParamsParser parser = new ActParamsParser();
+		fact.getActParams().traverseBottomUp(parser);
+		parseActParams(method, fact, parser);
 	}
 	
 	// ================================== Designator ================================== 
