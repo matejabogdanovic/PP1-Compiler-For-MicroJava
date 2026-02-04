@@ -239,9 +239,9 @@ Case ::= (Case)  CaseBeginAndConst COLON Statements;
 
 CaseBeginAndConst ::= (CaseBeginAndConst) CASE NUMBER:val;
 		
-OptionalPrintParam ::= (OptionalPrintParam_Exist) COMMA NUMBER:val
-				| 
-				(OptionalPrintParam_E) /* epsilon */;
+OptionalPrintParam ::= 	(OptionalPrintParam_Exist) COMMA NUMBER:val
+						| 
+						(OptionalPrintParam_E) /* epsilon */;
 
 // ================================== DesignatorStatement ================================== 
 DesignatorStatement ::= (DesignatorStmt_Assign) Designator EQUAL Expr 

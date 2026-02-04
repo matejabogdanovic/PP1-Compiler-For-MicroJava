@@ -14,12 +14,31 @@ public class CodeGenerator extends VisitorAdaptor {
 	public int getMainPc() {
 		return mainPc;
 	}
-
+	public CodeGenerator(){
+        // ord i chr 
+        Obj ordMeth = Tab.find("ord");
+        Obj chrMeth= Tab.find("chr");
+        ordMeth.setAdr(Code.pc);
+        chrMeth.setAdr(Code.pc);
+        Code.put(Code.enter);	Code.put(1);	Code.put(1);
+        Code.put(Code.load_n); // arg 0
+        Code.put(Code.exit);
+        Code.put(Code.return_);
+        // len 
+        Obj lenMeth = Tab.find("len");
+        lenMeth.setAdr(Code.pc);
+        Code.put(Code.enter);	Code.put(1);	Code.put(1);
+        Code.put(Code.load_n); // arg 0
+        Code.put(Code.arraylength);
+        Code.put(Code.exit);
+        Code.put(Code.return_);
+	}
 	// ================================== MethodDecl ================================== 
 
 	@Override
 	public void visit(MethodDeclRetName_T meth) {
 		int b1 = meth.obj.getLevel(), b2 = meth.obj.getLocalSymbols().size();
+		meth.obj.setAdr(Code.pc);
 		
 		Code.put(Code.enter);	Code.put(b1);	Code.put(b2);
 	}
@@ -27,6 +46,9 @@ public class CodeGenerator extends VisitorAdaptor {
 	@Override
 	public void visit(MethodDeclRetName_V meth) {
 		int b1 = meth.obj.getLevel(), b2 = meth.obj.getLocalSymbols().size();
+		meth.obj.setAdr(Code.pc);
+		if(meth.obj.getName().equals("main"))
+			this.mainPc = Code.pc;
 		
 		Code.put(Code.enter);	Code.put(b1);	Code.put(b2);
 	}
@@ -42,10 +64,12 @@ public class CodeGenerator extends VisitorAdaptor {
 	// ================================== Statement_Print ==================================
 	@Override
 	public void visit(Statement_Print stm) {
-		int width = 0;
-		if(stm.getOptionalPrintParam() instanceof OptionalPrintParam_Exist) {
+		int width;
+		if(stm.getOptionalPrintParam() instanceof OptionalPrintParam_Exist) 
 			width = ((OptionalPrintParam_Exist)(stm.getOptionalPrintParam())).getVal();
-		}
+		else
+			width = 0;
+		
 		
 		// val na exprStack
 		Code.loadConst(width);
@@ -54,9 +78,70 @@ public class CodeGenerator extends VisitorAdaptor {
 		else
 			Code.put(Code.print);	
 	}
+	// ================================== Statement_Read ==================================
+	@Override
+	public void visit(Statement_Read stm) {
+		if(stm.getDesignator().node.obj.getType().equals(Tab.charType)) 
+			Code.put(Code.bread);
+		else
+			Code.put(Code.read);
+		Code.store(stm.getDesignator().node.obj);
+	}
+	// ================================== Statement_Return ==================================
+	public void visit(Statement_Return stm) {
+		Code.put(Code.exit);
+		Code.put(Code.return_);
+	}
 	
+	public void visit(Statement_ReturnExpr stm) {
+		// retval na exprStack nakon evaluacije izraza
+		Code.put(Code.exit);
+		Code.put(Code.return_);
+	}
+	// ================================== DesignatorStatement ================================== 
+	
+	// ================================== DesignatorStmt_Assign ================================== 
+	@Override
+	public void visit(DesignatorStmt_Assign dsAssign) {
+		Code.store(dsAssign.getDesignator().node.obj);
+	}
+	
+	// ================================== DesignatorStmt_Inc ================================== 
+	@Override
+	public void visit(DesignatorStmt_Inc dsInc) {
+		if(dsInc.getDesignator().node.obj.getKind() == Obj.Elem)
+			Code.put(Code.dup2);
+		Code.load(dsInc.getDesignator().node.obj);
+		Code.loadConst(1);
+		Code.put(Code.add);
+		Code.store(dsInc.getDesignator().node.obj);
+	}
+	// ================================== DesignatorStmt_Dec ================================== 
+	@Override
+	public void visit(DesignatorStmt_Dec dsDec) {
+		if(dsDec.getDesignator().node.obj.getKind() == Obj.Elem)
+			Code.put(Code.dup2);
+		Code.load(dsDec.getDesignator().node.obj);
+		Code.loadConst(1);
+		Code.put(Code.sub);
+		Code.store(dsDec.getDesignator().node.obj);
+	}
+	// ================================== DesignatorStmt_Call ================================== 
+	@Override
+	public void visit(DesignatorStmt_Call dsCall) {
+		// argumente stavimo na exprStack
+		short s =  (short) (((short)dsCall.getDesignator().node.obj.getAdr()) - ((short)Code.pc));
+		Code.put(Code.call);	Code.put((s)>>8);	Code.put(s);
+		Code.put(Code.pop);
+	}
 	// ================================== Expr ==================================
 
+	// ================================== Factor ================================== 
+	@Override
+	public void visit(Factor fact) {
+		if(fact.getUnaryMinus() instanceof UnaryMinus_Exist) 
+			Code.put(Code.neg);
+	}
 	// ================================== AddopTerms ================================== 
 	@Override 
 	public void visit(AddopTermsList term) {
@@ -101,6 +186,41 @@ public class CodeGenerator extends VisitorAdaptor {
 	
 	@Override
 	public void visit(Factors_Designator fact) {
-		Code.load(fact.getDesignator().node.obj);
+		// ako je arr.length onda to nije u compile time vec runtime, pa se nece ucitavati ovde
+		// vec ce arraylength instrukcija postaviti na stek
+		if(fact.getDesignator().node.arrayLenObj == null) 
+			Code.load(fact.getDesignator().node.obj);
+	}
+	
+	// nizovi
+	@Override
+	public void visit(Factors_NewArray newArray) {
+		byte b;
+		if(newArray.node.struct.getElemType().equals(Tab.charType))
+			b = 0;
+		else 
+			b = 1;
+		// duzina niza na exprStack
+		Code.put(Code.newarray);	Code.put(b);
+	}
+	
+	@Override
+	public void visit(Factors_Call factCall) {
+		// argumente stavimo na exprStack
+		short s =  (short) (((short)factCall.getDesignator().node.obj.getAdr()) - ((short)Code.pc));
+		Code.put(Code.call);	Code.put((s)>>8);	Code.put(s);
+//		Code.put(Code.pop); // ne treba jer kad je faktor onda se koristi povratna vrednost
+	}
+	
+	// ================================== Designator ================================== 					
+	@Override
+	public void visit(DesignatorArrayName arrayAdr) {
+		Code.load(arrayAdr.node.obj); // stavim adr niza na exprStack
+	}
+	
+	@Override
+	public void visit(Designator_Length arrayLen) {
+		Code.load(arrayLen.node.arrayLenObj);
+		Code.put(Code.arraylength);
 	}
 }

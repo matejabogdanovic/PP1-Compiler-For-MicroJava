@@ -7,6 +7,7 @@ import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.Reader;
+import java.util.ArrayList;
 
 import java_cup.runtime.Symbol;
 
@@ -60,6 +61,14 @@ public class Compiler {
 			Obj boolObj = Tab.insert(Obj.Type, "bool", boolType);
 			boolObj.setAdr(-1);
 			boolObj.setLevel(-1);
+			ArrayList<String> predeclaredMeth = new ArrayList<>();
+			predeclaredMeth.add("chr");
+			predeclaredMeth.add("ord");
+			predeclaredMeth.add("len");
+
+			for(String meth: predeclaredMeth)
+				for(Obj fp: Tab.find(meth).getLocalSymbols())
+					fp.setFpPos(1);
 			
 			// Semanticka analiza
 			SemanticAnalyzer v = new SemanticAnalyzer();

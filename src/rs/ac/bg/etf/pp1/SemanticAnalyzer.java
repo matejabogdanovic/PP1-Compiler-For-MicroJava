@@ -360,11 +360,14 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 	@Override
 	public void visit(Statement_Print stm) {
 		Struct st = stm.getExpr().node.struct;
-			
+		
 		if(st == Tab.noType)
+		{
+			report_error("Nevalidan argument za print", stm);
 			return;
+		}
 			
-			
+		
 		if(st != Tab.intType && st != Tab.charType && st != boolTypeSt) {
 			report_error("Nevalidni tip za operaciju print",  stm);
 			return;
@@ -1080,6 +1083,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 			designator.node.obj = Tab.noObj;
 			return;
 		}
+		designator.node.arrayLenObj = o;
 		designator.node.obj = new Obj(Obj.Con, o.getName()+".length", Tab.intType);
 	}
 	
