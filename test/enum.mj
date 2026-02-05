@@ -182,3 +182,176 @@ bool b1;
         i2 = (Tip.PET + e1) * 2;                       // OK
     }
 }
+
+
+
+program TestSve
+
+enum Boja { CRVENA, ZUTA, PLAVA=5, ZELENA=10 }
+enum Stepen { NIZAK=1, SREDNJI, VISOK=5 }
+
+const int CI = 3;
+const bool CB = true;
+
+int arrInt[];
+char arrChar[];
+Boja b1, b2;
+Stepen s1, s2;
+int i, j;
+bool bt;
+
+{
+    // =========================
+    // FUNKCIJE
+    // =========================
+
+    int saberi(int a, int b) {
+        return a + b;
+    }
+
+    int kompleksniIzraz(int x, int y, int z) { // 2, 3, 4
+        return (x + y) * z - (y % 2 + x * 2);
+    }
+
+    Boja vratiBoju() {
+        return Boja.ZELENA;
+    }
+
+    int vratiStepen() {
+        return Stepen.VISOK;
+    }
+
+    bool testBool() {
+        return false;
+    }
+
+    void main() 
+    {
+        // =========================
+        // ENUM I NIZOVI
+        // =========================
+        b1 = Boja.CRVENA;
+        b2 = Boja.ZELENA;
+        s1 = Stepen.NIZAK;
+        s2 = Stepen.VISOK;
+
+        i = b1 + 2;          
+        i = s1 * Stepen.SREDNJI;
+
+        arrInt = new int[Boja.PLAVA];
+        arrChar = new char[5];
+
+        arrInt[b1] = 1;
+        arrInt[b2 - 8] = 5;
+        arrInt[i] = 7;
+
+        arrChar[0] = 'x';
+        arrChar[1] = 'y';
+        arrChar[Stepen.SREDNJI] = 'z';
+
+        print(arrInt[0]); // 1
+        print(arrChar[Stepen.SREDNJI]); // 'z'
+        print(eol);
+
+        // =========================
+        // FOR PETLJE
+        // =========================
+        for(i=0; i<5; i++) {
+            if(i==2) continue;
+            if(i==4) break;
+            print(i);
+        }
+        print(eol);
+
+        for(j=0; j<3; j++) {
+            print(j);
+        }
+        print(eol);
+
+        for(j=0; j<3; j++) {
+            print(j+10);
+        }
+        print(eol);
+
+        // =========================
+        // SWITCH
+        // =========================
+        switch(i) {
+            case 0:
+                print(0);
+                break;
+            case 1:
+            case 2:
+                print(100);
+                break;
+            case 3:
+                print(300);
+                break;
+           
+        }
+        print(eol);
+
+        // =========================
+        // IF / ELSE / TERNARNI
+        // =========================
+        bt = true;
+        if(bt) {
+            print(1);
+        } else {
+            print(0);
+        }
+        print(eol);
+
+        print(bt ? 42 : 24);
+        print(eol);
+
+        // =========================
+        // FUNKCIJE I KOMPLEKSNI IZRAZI
+        // =========================
+        i = saberi(5, 10);
+        print(i); // 15
+        print(eol);
+
+        i = kompleksniIzraz(2,3,4);
+        print(i); // 15
+        print(eol);
+
+        b1 = vratiBoju();
+        print(b1); // 10
+        print(eol);
+
+        i = vratiStepen();
+        print(i); // 5
+        print(eol);
+
+        arrInt[0] = saberi(arrInt[b1-10], i);
+        print(arrInt[0]); // 6
+        print(eol);
+
+        // =========================
+        // SWITCH + CONTINUE/ BREAK u PETLJI
+        // =========================
+        for(i=0;i<10;i++){
+            switch(i){
+                case 1:
+                    print(1);
+                    break;
+                case 3:
+                    print(3);
+                case 2:
+                    print(2);
+                    break;
+                case 5:
+                    print(5);
+                    i = i + 2;
+                    continue;
+                case 6:
+                    print(6);
+                case 9:
+                    print(9);
+            }
+            print(eol);
+        }
+    }
+}
+

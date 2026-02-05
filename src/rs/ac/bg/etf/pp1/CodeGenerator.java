@@ -101,16 +101,16 @@ public class CodeGenerator extends VisitorAdaptor {
 	}
 	// ================================== Statement_Return ==================================
 	public void visit(Statement_Return stm) {
-		for(int i = 0; i < currSwitchRecLevel; i++)
-			Code.put(Code.pop);
+//		for(int i = 0; i < currSwitchRecLevel; i++)
+//			Code.put(Code.pop);
 		Code.put(Code.exit);
 		Code.put(Code.return_);
 	}
 	
 	@Override
 	public void visit(ReturnExprStart returnExprStart) {
-		for(int i = 0; i < currSwitchRecLevel; i++)
-			Code.put(Code.pop);
+//		for(int i = 0; i < currSwitchRecLevel; i++)
+//			Code.put(Code.pop);
 	}
 	
 	public void visit(Statement_ReturnExpr stm) {
@@ -132,12 +132,12 @@ public class CodeGenerator extends VisitorAdaptor {
 	
 	// ================================== Statement_Continue ==================================
 	private HashMap<Integer, ArrayList<Integer>> continueToFix = new HashMap<Integer, ArrayList<Integer>>();
-	private Stack<Integer> switchesSinceLastLoop = new Stack<Integer>();
+//	private Stack<Integer> switchesSinceLastLoop = new Stack<Integer>();
 	@Override
 	public void visit(Statement_Continue stmContinue) {
-		if(!switchesSinceLastLoop.empty())
-			for(int i = 0; i < switchesSinceLastLoop.peek(); i++)
-				Code.put(Code.pop); // pop visak
+//		if(!switchesSinceLastLoop.empty())
+//			for(int i = 0; i < switchesSinceLastLoop.peek(); i++)
+//				Code.put(Code.pop); // pop visak
 		
 		if(!continueToFix.containsKey(currRecLevelContinue)) 
 			continueToFix.put(currRecLevelContinue, new ArrayList<Integer>());
@@ -176,7 +176,7 @@ public class CodeGenerator extends VisitorAdaptor {
 	
 	@Override
 	public void visit(BeginOfForCondition beginForCond) {
-		switchesSinceLastLoop.push(0);
+//		switchesSinceLastLoop.push(0);
 		
 		beginOfForCondition.push(Code.pc); // loop: bilo da cond postoji ili ne, skakacemo ovde
 		currRecLevelBreak++;
@@ -201,7 +201,7 @@ public class CodeGenerator extends VisitorAdaptor {
 		fixupBreaks();
 		currRecLevelBreak--;
 		currRecLevelContinue--;
-		switchesSinceLastLoop.pop();
+//		switchesSinceLastLoop.pop();
 	}
 
 	
@@ -220,56 +220,76 @@ public class CodeGenerator extends VisitorAdaptor {
 	private int currSwitchRecLevel = 0;
 	@Override
 	public void visit(SwitchBeginAndExpr switchBegin) {
-		if(!switchesSinceLastLoop.empty())
-			switchesSinceLastLoop.push(switchesSinceLastLoop.pop()+1);
+//		if(!switchesSinceLastLoop.empty())
+//			switchesSinceLastLoop.push(switchesSinceLastLoop.pop()+1);
 		currRecLevelBreak++;
 		currSwitchRecLevel++;
 	}
-
-	@Override
-	public void visit(CaseBeginAndConst caseBegin) {
-		Code.put(Code.dup);
-		Code.loadConst(caseBegin.getVal());
-		gotoNextCase.push(Code.pc+1);
-		Code.putFalseJump(Code.eq, 0); 
-		// ovde se skace bezuslovno ako propadnemo
-
+	
+	private void fixupNextCaseBody() {
 		if(gotoNextCaseBody.containsKey(currSwitchRecLevel) &&
 				!gotoNextCaseBody.get(currSwitchRecLevel).empty())
 			Code.fixup(gotoNextCaseBody.get(currSwitchRecLevel).pop());
 	}
 
 	@Override
-	public void visit(Case caseEnd) {
-		// zavrsio sam ovaj case, nemam ni break, preskoci racunanje sledeceg case
-		// samo propadni, tj preskoci racunanje sledeceg case
-		if(!gotoNextCaseBody.containsKey(currSwitchRecLevel))
-			gotoNextCaseBody.put(currSwitchRecLevel, new Stack<Integer>());
-		gotoNextCaseBody.get(currSwitchRecLevel).push(Code.pc+1);
+	public void visit(CaseBeginAndConst caseBegin) {
+		// provera uslova
+		Code.put(Code.dup);
+		Code.loadConst(caseBegin.getVal());
+		gotoNextCase.push(Code.pc+1);
+		Code.putFalseJump(Code.eq, 0); 
+		// uslov ispunjen
+		Code.put(Code.pop); // necemo porediti vise
 		
-		Code.putJump(0);
+		// TELO 
+		fixupNextCaseBody();
+	}
+	private int jumpOverDefaultPop = -1;
+	@Override
+	public void visit(Case caseEnd) {
+
+		if(!(caseEnd.getParent().getParent() instanceof CasesEnd)) {
+			// propadamo iz case, na TELO sledeceg
+			if(!gotoNextCaseBody.containsKey(currSwitchRecLevel))
+				gotoNextCaseBody.put(currSwitchRecLevel, new Stack<Integer>());
+			
+			gotoNextCaseBody.get(currSwitchRecLevel).push(Code.pc+1);
+			Code.putJump(0);
+			
+		}else {
+			// propadamo iz poslednjeg case, ali preskacemo default: jer je pop bio
+			jumpOverDefaultPop = Code.pc+1;
+			Code.putJump(0);
+		}
+
+		
 		Code.fixup(gotoNextCase.pop()); // ovde se dodje da se izracuna sledeci case
 	}
 	
+	
 	@Override
 	public void visit(Statement_Switch switchEnd) {
-
-		fixupBreaks();
-		// ovde se skace bezuslovno ako propadnemo i u poslednjem case
-		// u principu se ne preskace nikakva kalkulacija ali mi ne znamo da li smo u poslednjem case ili ne
-		if(gotoNextCaseBody.containsKey(currSwitchRecLevel)) {
-			if(!gotoNextCaseBody.get(currSwitchRecLevel).empty())
-				Code.fixup(gotoNextCaseBody.get(currSwitchRecLevel).pop());
-			
-			gotoNextCaseBody.remove(currSwitchRecLevel);
-		}
-			
-		
+	
+		// default: TELO - ovde se skace ako nije ispunjeno nista
+		fixupNextCaseBody();	
 		Code.put(Code.pop); // pop visak		
+		
+		// ovde cemo propasti ako propadamo (iz poslednjeg case)
+		if(jumpOverDefaultPop >= 0) {
+			Code.fixup(jumpOverDefaultPop);
+			jumpOverDefaultPop = -1;
+		}
+		
+		// break => u telu case => desio se pop => samo izadji iz switch
+		fixupBreaks();
+		
+		if(gotoNextCaseBody.containsKey(currSwitchRecLevel)) 
+			gotoNextCaseBody.remove(currSwitchRecLevel);
 		currRecLevelBreak--;
 		currSwitchRecLevel--;
-		if(!switchesSinceLastLoop.empty())
-			switchesSinceLastLoop.push(switchesSinceLastLoop.pop()-1);
+//		if(!switchesSinceLastLoop.empty())
+//			switchesSinceLastLoop.push(switchesSinceLastLoop.pop()-1);
 	}
 	// ================================== DesignatorStatement ================================== 
 	

@@ -92,7 +92,7 @@ nonterminal rs.etf.pp1.symboltable.concepts.Obj MethodDeclRetName;
 
 nonterminal CaseBeginAndConst, SwitchBeginAndExpr, ForBegin,
 TernaryFirstExpr, TernarySecondExpr, ElseBegin, BeginSkipIPlusPlus, 
-EndSkipIPlusPlus, BeginOfForCondition, ReturnExprStart;
+EndSkipIPlusPlus, BeginOfForCondition, ReturnExprStart, CasesEnd;
 		
 
 		
@@ -209,7 +209,7 @@ Statement ::= 	(Statement_Desig) DesignatorStatement SEMICOLON
 				|
 				(Statement_Continue) CONTINUE SEMICOLON
 				|
-				(Statement_Switch) SwitchBeginAndExpr LBRACE Cases RBRACE
+				(Statement_Switch) SwitchBeginAndExpr LBRACE CasesEnd RBRACE
 				|
 				(Statement_For) ForBegin LPAREN OptionalDesignatorStatement BeginOfForCondition OptionalCondition BeginSkipIPlusPlus OptionalDesignatorStatement EndSkipIPlusPlus Statement
 				|
@@ -238,6 +238,7 @@ OptionalElse ::= 	(OptionalElse_Exist) ElseBegin Statement
 
 ElseBegin ::= (ElseBegin) ELSE;
 
+CasesEnd ::= (CasesEnd) Cases;
 
 Cases ::= 	(Cases_Exist) Cases Case 
 			| 
