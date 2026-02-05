@@ -2,6 +2,11 @@ package rs.ac.bg.etf.pp1;
 
 import rs.ac.bg.etf.pp1.ast.*;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.Stack;
 
 import org.apache.log4j.Logger;
@@ -106,28 +111,74 @@ public class CodeGenerator extends VisitorAdaptor {
 		Code.put(Code.return_);
 	}
 	
+	// ================================== Statement_Break ==================================
+	private HashMap<Integer, ArrayList<Integer>> breakToFix = new HashMap<Integer, ArrayList<Integer>>();
+	@Override
+	public void visit(Statement_Break stmBreak) {
+		if(!breakToFix.containsKey(currRecLevelBreak)) 
+			breakToFix.put(currRecLevelBreak, new ArrayList<Integer>());
+		
+		breakToFix.get(currRecLevelBreak).add(Code.pc+1);
+		Code.putJump(0);
+	}
+	
+	// ================================== Statement_Continue ==================================
+	private HashMap<Integer, ArrayList<Integer>> continueToFix = new HashMap<Integer, ArrayList<Integer>>();
+
+	@Override
+	public void visit(Statement_Continue stmContinue) {
+		if(!continueToFix.containsKey(currRecLevelContinue)) 
+			continueToFix.put(currRecLevelContinue, new ArrayList<Integer>());
+		
+		continueToFix.get(currRecLevelContinue).add(Code.pc+1);
+		Code.putJump(0);
+	}
 	// ================================== Statement_For ==================================
 	private Stack<SyntaxNode> skippedIs = new Stack<SyntaxNode>();
 	private Stack<Integer> beginOfForCondition = new Stack<Integer>();
 	private boolean skipIPlusPlus = false;
 	
-	
+	private int currRecLevelBreak = 0, currRecLevelContinue = 0;
+
 	@Override
 	public void visit(BeginOfForCondition beginForCond) {
 		beginOfForCondition.push(Code.pc); // loop: bilo da cond postoji ili ne, skakacemo ovde
+		currRecLevelBreak++;
+		currRecLevelContinue++;
 	}
 
 	@Override
 	public void visit(Statement_For endFor) {
+		// fixup continue
+		if(continueToFix.containsKey(currRecLevelContinue)) {
+			ArrayList<Integer> continuesToFixArray = continueToFix.get(currRecLevelContinue);
+			
+			for(int addr: continuesToFixArray) 
+				Code.fixup(addr);
+			
+			continueToFix.remove(currRecLevelContinue);
+		}
 		// add i++
 		if(endFor.getOptionalDesignatorStatement1() instanceof OptionalDesignatorStatement_Exist) 
 			skippedIs.pop().traverseBottomUp(new CodeGenerator());
 		
 		Code.putJump(beginOfForCondition.pop()); // goto loop
 		
-		// end of body
+		// fixups end of body
 		if(endFor.getOptionalCondition() instanceof OptionalCondition_Exist)
 			Code.fixup(gotoElse.pop()); 
+		// fixup breaks
+		if(breakToFix.containsKey(currRecLevelBreak)) {
+			ArrayList<Integer> breaksToFixArray = breakToFix.get(currRecLevelBreak);
+			
+			for(int addr: breaksToFixArray) 
+				Code.fixup(addr);
+			
+			breakToFix.remove(currRecLevelBreak);
+		}
+		currRecLevelBreak--;
+		currRecLevelContinue--;
+		
 	}
 
 	
