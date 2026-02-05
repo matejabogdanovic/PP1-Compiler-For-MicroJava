@@ -124,9 +124,13 @@ public class CodeGenerator extends VisitorAdaptor {
 	
 	// ================================== Statement_Continue ==================================
 	private HashMap<Integer, ArrayList<Integer>> continueToFix = new HashMap<Integer, ArrayList<Integer>>();
-
+	private Stack<Integer> switchesSinceLastLoop = new Stack<Integer>();
 	@Override
 	public void visit(Statement_Continue stmContinue) {
+		if(!switchesSinceLastLoop.empty())
+			for(int i = 0; i < switchesSinceLastLoop.peek(); i++)
+				Code.put(Code.pop); // pop visak
+		
 		if(!continueToFix.containsKey(currRecLevelContinue)) 
 			continueToFix.put(currRecLevelContinue, new ArrayList<Integer>());
 		
@@ -140,16 +144,18 @@ public class CodeGenerator extends VisitorAdaptor {
 	
 	private int currRecLevelBreak = 0, currRecLevelContinue = 0;
 
-	@Override
-	public void visit(BeginOfForCondition beginForCond) {
-		beginOfForCondition.push(Code.pc); // loop: bilo da cond postoji ili ne, skakacemo ovde
-		currRecLevelBreak++;
-		currRecLevelContinue++;
+	private void fixupBreaks() {
+		if(breakToFix.containsKey(currRecLevelBreak)) {
+			ArrayList<Integer> breaksToFixArray = breakToFix.get(currRecLevelBreak);
+					
+			for(int addr: breaksToFixArray) 
+				Code.fixup(addr);
+					
+			breakToFix.remove(currRecLevelBreak);
+		}
 	}
-
-	@Override
-	public void visit(Statement_For endFor) {
-		// fixup continue
+	
+	private void fixupContinue() {
 		if(continueToFix.containsKey(currRecLevelContinue)) {
 			ArrayList<Integer> continuesToFixArray = continueToFix.get(currRecLevelContinue);
 			
@@ -158,6 +164,22 @@ public class CodeGenerator extends VisitorAdaptor {
 			
 			continueToFix.remove(currRecLevelContinue);
 		}
+	}
+	
+	@Override
+	public void visit(BeginOfForCondition beginForCond) {
+		switchesSinceLastLoop.push(0);
+		
+		beginOfForCondition.push(Code.pc); // loop: bilo da cond postoji ili ne, skakacemo ovde
+		currRecLevelBreak++;
+		currRecLevelContinue++;
+	}
+
+	
+	@Override
+	public void visit(Statement_For endFor) {
+		// fixup continue
+		fixupContinue();
 		// add i++
 		if(endFor.getOptionalDesignatorStatement1() instanceof OptionalDesignatorStatement_Exist) 
 			skippedIs.pop().traverseBottomUp(new CodeGenerator());
@@ -168,17 +190,10 @@ public class CodeGenerator extends VisitorAdaptor {
 		if(endFor.getOptionalCondition() instanceof OptionalCondition_Exist)
 			Code.fixup(gotoElse.pop()); 
 		// fixup breaks
-		if(breakToFix.containsKey(currRecLevelBreak)) {
-			ArrayList<Integer> breaksToFixArray = breakToFix.get(currRecLevelBreak);
-			
-			for(int addr: breaksToFixArray) 
-				Code.fixup(addr);
-			
-			breakToFix.remove(currRecLevelBreak);
-		}
+		fixupBreaks();
 		currRecLevelBreak--;
 		currRecLevelContinue--;
-		
+		switchesSinceLastLoop.pop();
 	}
 
 	
@@ -191,8 +206,63 @@ public class CodeGenerator extends VisitorAdaptor {
 	public void visit(EndSkipIPlusPlus endForSkip) {
 		skipIPlusPlus = false;
 	}
+	// ================================== Statement_Switch ================================== 
+	private Stack<Integer> gotoNextCase = new Stack<Integer>();
+	private HashMap<Integer, Stack<Integer>>  gotoNextCaseBody = new HashMap<Integer, Stack<Integer>>();
+	private int currSwitchRecLevel = 0;
+	@Override
+	public void visit(SwitchBeginAndExpr switchBegin) {
+		if(!switchesSinceLastLoop.empty())
+			switchesSinceLastLoop.push(switchesSinceLastLoop.pop()+1);
+		currRecLevelBreak++;
+		currSwitchRecLevel++;
+	}
+
+	@Override
+	public void visit(CaseBeginAndConst caseBegin) {
+		Code.put(Code.dup);
+		Code.loadConst(caseBegin.getVal());
+		gotoNextCase.push(Code.pc+1);
+		Code.putFalseJump(Code.eq, 0); 
+		// ovde se skace bezuslovno ako propadnemo
+
+		if(gotoNextCaseBody.containsKey(currSwitchRecLevel) &&
+				!gotoNextCaseBody.get(currSwitchRecLevel).empty())
+			Code.fixup(gotoNextCaseBody.get(currSwitchRecLevel).pop());
+	}
+
+	@Override
+	public void visit(Case caseEnd) {
+		// zavrsio sam ovaj case, nemam ni break, preskoci racunanje sledeceg case
+		// samo propadni, tj preskoci racunanje sledeceg case
+		if(!gotoNextCaseBody.containsKey(currSwitchRecLevel))
+			gotoNextCaseBody.put(currSwitchRecLevel, new Stack<Integer>());
+		gotoNextCaseBody.get(currSwitchRecLevel).push(Code.pc+1);
+		
+		Code.putJump(0);
+		Code.fixup(gotoNextCase.pop()); // ovde se dodje da se izracuna sledeci case
+	}
 	
-	
+	@Override
+	public void visit(Statement_Switch switchEnd) {
+
+		fixupBreaks();
+		// ovde se skace bezuslovno ako propadnemo i u poslednjem case
+		// u principu se ne preskace nikakva kalkulacija ali mi ne znamo da li smo u poslednjem case ili ne
+		if(gotoNextCaseBody.containsKey(currSwitchRecLevel)) {
+			if(!gotoNextCaseBody.get(currSwitchRecLevel).empty())
+				Code.fixup(gotoNextCaseBody.get(currSwitchRecLevel).pop());
+			
+			gotoNextCaseBody.remove(currSwitchRecLevel);
+		}
+			
+		
+		Code.put(Code.pop); // pop visak		
+		currRecLevelBreak--;
+		currSwitchRecLevel--;
+		if(!switchesSinceLastLoop.empty())
+			switchesSinceLastLoop.push(switchesSinceLastLoop.pop()-1);
+	}
 	// ================================== DesignatorStatement ================================== 
 	
 	// ================================== DesignatorStmt_Assign ================================== 
