@@ -14,56 +14,42 @@ char nizch[];
 int a;
 	
 {
+
+	int sum(int z, int d)
+	{
+		return z + d;
+	}
+	
+	int inkrement(int a, int inc) int pom; 
+	{
+		if(inc == jedan) pom = 1;
+		else if(inc == 2) pom = a;
+
+		return sum(a,pom);
+	}
+	
 	void main()	
 		int bodovi;
-		int temp;
+		int temp, i, j, s;
 		Broj nula, jedan;
 		bool bt;
+		int niz[];
 	{
-		nula = Broj.NULA;
-		jedan = Broj.JEDAN;
-		bodovi = 0;
-		bodovi++;
-		bodovi = bodovi + jedan;
-		bodovi = bodovi * pet;
-		bodovi--;
-		print(bodovi); //9
-		print(eol);
-		
-		niz = new int[3];
-		niz[nula] = 2;
-		niz[jedan] = 3;
-		niz[niz[nula]] = niz[1] * 4;
-		bodovi = niz[2]/niz[0];
-		print(bodovi); //6
-		print(eol);
-		print(niz[2]); //12
-		print(eol);
-		
-		nizch = new char[3];
-		nizch[0] = 'a';
-		nizch[jedan] = 'b';
-		nizch[pet - 3] = 'c';
-		print(nizch[1]); //b
-		print(eol);
-		print(nizch[jedan * 2]); //c
-		print(eol);
-		print(ord(nizch[0])); //97
 
-		print(nizch.length); // 3
-		print(niz.length); // 3
 
-		a=1;
-		read(bodovi);
-		bodovi = -bodovi + (pet * a / 2 - nula) * bodovi - (3 % 2 + 3 * 2 - 7); 
-		print(bodovi); //bodovi
+
+
+
 		
-		read(bodovi);
-		bt = true;
+
+		// i = 1
+		// if( cond ) => telo
+		// telo = statement.... i++ 
 		
-		print(bt ? bodovi : bodovi + 10);
-		print(false ? bodovi + 20 : bodovi + 30);
-		print(bodovi > 10 ? '+' : '-');
+		// i = 1
+		// [calc cond => if false jump to end of telo;] jmp over i++;
+		// ... telo
+		// jmp to i++ => jmp to cond
 		
 	}
 }

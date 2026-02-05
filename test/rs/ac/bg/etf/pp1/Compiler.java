@@ -100,6 +100,7 @@ public class Compiler {
 				if(objFile.exists()) objFile.delete();
 				
 				CodeGenerator codeGenerator = new CodeGenerator();
+				codeGenerator.generateDefaultMethods();
 				prog.traverseBottomUp(codeGenerator);
 				Code.dataSize = v.nVars;
 				Code.mainPc = codeGenerator.getMainPc();

@@ -91,7 +91,8 @@ nonterminal  rs.etf.pp1.symboltable.concepts.Struct CondFact, CondFacts, CondTer
 nonterminal rs.etf.pp1.symboltable.concepts.Obj MethodDeclRetName;
 
 nonterminal CaseBeginAndConst, SwitchBeginAndExpr, ForBegin,
-TernaryFirstExpr, TernarySecondExpr, ElseBegin;
+TernaryFirstExpr, TernarySecondExpr, ElseBegin, BeginSkipIPlusPlus, 
+EndSkipIPlusPlus, BeginOfForCondition;
 		
 
 		
@@ -210,10 +211,14 @@ Statement ::= 	(Statement_Desig) DesignatorStatement SEMICOLON
 				|
 				(Statement_Switch) SwitchBeginAndExpr LBRACE Cases RBRACE
 				|
-				(Statement_For) ForBegin LPAREN OptionalDesignatorStatement SEMICOLON OptionalCondition SEMICOLON OptionalDesignatorStatement RPAREN Statement
+				(Statement_For) ForBegin LPAREN OptionalDesignatorStatement BeginOfForCondition OptionalCondition BeginSkipIPlusPlus OptionalDesignatorStatement EndSkipIPlusPlus Statement
 				|
 				(Statement_Statements) LBRACE Statements RBRACE
 				;
+
+BeginOfForCondition ::= (BeginOfForCondition) SEMICOLON;
+BeginSkipIPlusPlus ::= (BeginSkipIPlusPlus) SEMICOLON;
+EndSkipIPlusPlus ::= (EndSkipIPlusPlus) RPAREN;
 
 SwitchBeginAndExpr ::= (SwitchBeginAndExpr) SWITCH LPAREN Expr RPAREN ;
 

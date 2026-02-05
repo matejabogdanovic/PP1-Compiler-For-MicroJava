@@ -18,7 +18,11 @@ public class CodeGenerator extends VisitorAdaptor {
 		return mainPc;
 	}
 	public CodeGenerator(){
-        // ord i chr 
+		
+        
+	}
+	public void generateDefaultMethods() {
+		// ord i chr 
         Obj ordMeth = Tab.find("ord");
         Obj chrMeth= Tab.find("chr");
         ordMeth.setAdr(Code.pc);
@@ -43,7 +47,7 @@ public class CodeGenerator extends VisitorAdaptor {
 		int b1 = meth.obj.getLevel(), b2 = meth.obj.getLocalSymbols().size();
 		meth.obj.setAdr(Code.pc);
 		
-		Code.put(Code.enter);	Code.put(b1);	Code.put(b2);
+		Code.put(Code.enter);	Code.put(b1);	Code.put(b2);	
 	}
 
 	@Override
@@ -101,17 +105,63 @@ public class CodeGenerator extends VisitorAdaptor {
 		Code.put(Code.exit);
 		Code.put(Code.return_);
 	}
+	
+	// ================================== Statement_For ==================================
+	private Stack<SyntaxNode> skippedIs = new Stack<SyntaxNode>();
+	private Stack<Integer> beginOfForCondition = new Stack<Integer>();
+	private boolean skipIPlusPlus = false;
+	
+	
+	@Override
+	public void visit(BeginOfForCondition beginForCond) {
+		beginOfForCondition.push(Code.pc); // loop: bilo da cond postoji ili ne, skakacemo ovde
+	}
+
+	@Override
+	public void visit(Statement_For endFor) {
+		// add i++
+		if(endFor.getOptionalDesignatorStatement1() instanceof OptionalDesignatorStatement_Exist) 
+			skippedIs.pop().traverseBottomUp(new CodeGenerator());
+		
+		Code.putJump(beginOfForCondition.pop()); // goto loop
+		
+		// end of body
+		if(endFor.getOptionalCondition() instanceof OptionalCondition_Exist)
+			Code.fixup(gotoElse.pop()); 
+	}
+
+	
+	@Override
+	public void visit(BeginSkipIPlusPlus beginForSkip) {
+		skipIPlusPlus = true;
+	}
+	
+	@Override
+	public void visit(EndSkipIPlusPlus endForSkip) {
+		skipIPlusPlus = false;
+	}
+	
+	
 	// ================================== DesignatorStatement ================================== 
 	
 	// ================================== DesignatorStmt_Assign ================================== 
 	@Override
 	public void visit(DesignatorStmt_Assign dsAssign) {
+		if(skipIPlusPlus) {
+			skippedIs.push(dsAssign);
+			return;
+		}
 		Code.store(dsAssign.getDesignator().node.obj);
 	}
 	
 	// ================================== DesignatorStmt_Inc ================================== 
 	@Override
 	public void visit(DesignatorStmt_Inc dsInc) {
+		if(skipIPlusPlus) {
+			skippedIs.push(dsInc);
+			return;
+		}
+		
 		if(dsInc.getDesignator().node.obj.getKind() == Obj.Elem)
 			Code.put(Code.dup2);
 		Code.load(dsInc.getDesignator().node.obj);
@@ -122,6 +172,10 @@ public class CodeGenerator extends VisitorAdaptor {
 	// ================================== DesignatorStmt_Dec ================================== 
 	@Override
 	public void visit(DesignatorStmt_Dec dsDec) {
+		if(skipIPlusPlus) {
+			skippedIs.push(dsDec);
+			return;
+		}
 		if(dsDec.getDesignator().node.obj.getKind() == Obj.Elem)
 			Code.put(Code.dup2);
 		Code.load(dsDec.getDesignator().node.obj);
@@ -132,6 +186,10 @@ public class CodeGenerator extends VisitorAdaptor {
 	// ================================== DesignatorStmt_Call ================================== 
 	@Override
 	public void visit(DesignatorStmt_Call dsCall) {
+		if(skipIPlusPlus) {
+			skippedIs.push(dsCall);
+			return;
+		}
 		// argumente stavimo na exprStack
 		int s =  dsCall.getDesignator().node.obj.getAdr() - Code.pc;
 		Code.put(Code.call);	Code.put2(s);
@@ -141,15 +199,7 @@ public class CodeGenerator extends VisitorAdaptor {
 	// ================================== Expr ==================================
 	
 	// ================================== Expr_Ternary ==================================
-//	private int ternAdrToFix1, ternAdrToFix2;
-//	@Override
-//	public void visit(Condition Condition) {
-//		Code.loadConst(1);
-//		ternAdrToFix1 = Code.pc+1;
-//		Code.putFalseJump(Code.eq, 0); // skok preko racunanja prvog
-	
-//	}
-	
+	private Stack<Integer> gotoEndOfElse = new Stack<Integer>();
 	@Override
 	public void visit(TernaryFirstExpr endOfFirst) {
 		// iz then grane
@@ -168,7 +218,7 @@ public class CodeGenerator extends VisitorAdaptor {
 	private Stack<Integer> gotoNextOr = new Stack<Integer>();
 	private Stack<Integer> gotoEndOfCond = new Stack<Integer>();
 	private Stack<Integer> gotoElse = new Stack<Integer>();
-	private Stack<Integer> gotoEndOfElse = new Stack<Integer>();
+	
 	
 	// ================================== If-Else ==================================
 	@Override
