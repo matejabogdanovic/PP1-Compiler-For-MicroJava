@@ -86,6 +86,7 @@ int niz[];
 			switch(i+1){
 				case 1:
 					print(1);
+					return;
 					break;
 				case 3:
 					print(3);
@@ -106,3 +107,20 @@ int niz[];
 		}
 	}
 }
+
+
+//     [java]   689: exit        
+//     [java]      | 
+//     [java]   690: return      
+//     [java] Completion took 39 ms
+//runObj:
+//     [java] 0165
+//    [java] -4
+//     [java] 6012
+//     [java] 6vf1eol
+//     [java] 2eol
+//     [java] 32eol
+//     [java] eol
+//     [java] 5eol
+//     [java] 9eol
+//     [java] eol

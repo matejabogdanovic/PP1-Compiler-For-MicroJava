@@ -101,8 +101,16 @@ public class CodeGenerator extends VisitorAdaptor {
 	}
 	// ================================== Statement_Return ==================================
 	public void visit(Statement_Return stm) {
+		for(int i = 0; i < currSwitchRecLevel; i++)
+			Code.put(Code.pop);
 		Code.put(Code.exit);
 		Code.put(Code.return_);
+	}
+	
+	@Override
+	public void visit(ReturnExprStart returnExprStart) {
+		for(int i = 0; i < currSwitchRecLevel; i++)
+			Code.put(Code.pop);
 	}
 	
 	public void visit(Statement_ReturnExpr stm) {
