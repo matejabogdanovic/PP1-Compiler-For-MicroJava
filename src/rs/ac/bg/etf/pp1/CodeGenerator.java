@@ -1,6 +1,9 @@
 package rs.ac.bg.etf.pp1;
 
 import rs.ac.bg.etf.pp1.ast.*;
+
+import java.util.Stack;
+
 import org.apache.log4j.Logger;
 
 import java_cup.internal_error;
@@ -130,12 +133,121 @@ public class CodeGenerator extends VisitorAdaptor {
 	@Override
 	public void visit(DesignatorStmt_Call dsCall) {
 		// argumente stavimo na exprStack
-		short s =  (short) (((short)dsCall.getDesignator().node.obj.getAdr()) - ((short)Code.pc));
-		Code.put(Code.call);	Code.put((s)>>8);	Code.put(s);
-		Code.put(Code.pop);
+		int s =  dsCall.getDesignator().node.obj.getAdr() - Code.pc;
+		Code.put(Code.call);	Code.put2(s);
+		if(!dsCall.getDesignator().node.obj.getType().equals(Tab.noType))
+			Code.put(Code.pop);
 	}
 	// ================================== Expr ==================================
+	
+	// ================================== Expr_Ternary ==================================
+//	private int ternAdrToFix1, ternAdrToFix2;
+//	@Override
+//	public void visit(Condition Condition) {
+//		Code.loadConst(1);
+//		ternAdrToFix1 = Code.pc+1;
+//		Code.putFalseJump(Code.eq, 0); // skok preko racunanja prvog
+	
+//	}
+	
+	@Override
+	public void visit(TernaryFirstExpr endOfFirst) {
+		// iz then grane
+		gotoEndOfElse.push(Code.pc+1); // preko second
+		Code.putJump(0);
+		// iz condition == false
+		Code.fixup(gotoElse.pop()); // na second
+	}
+	
+	@Override
+	public void visit(TernarySecondExpr endOfSecond) {
+		Code.fixup(gotoEndOfElse.pop());
+	}
 
+	
+	private Stack<Integer> gotoNextOr = new Stack<Integer>();
+	private Stack<Integer> gotoEndOfCond = new Stack<Integer>();
+	private Stack<Integer> gotoElse = new Stack<Integer>();
+	private Stack<Integer> gotoEndOfElse = new Stack<Integer>();
+	
+	// ================================== If-Else ==================================
+	@Override
+	public void visit(ElseBegin elseBegin) {
+		gotoEndOfElse.push(Code.pc+1);
+		Code.putJump(0); // over else
+		Code.fixup(gotoElse.pop());
+	}
+	
+	@Override
+	public void visit(OptionalElse_Exist elseEnd) {
+		Code.fixup(gotoEndOfElse.pop()); // over else
+	}
+	
+	@Override
+	public void visit(OptionalElse_E noElse) {
+		Code.fixup(gotoElse.pop());
+	}
+	
+	// ================================== Condition ==================================
+	@Override
+	public void visit(Condition endOfOrs) {
+		gotoElse.push(Code.pc+1);
+		Code.putJump(0); // else
+		// fixup to then
+		while(!gotoEndOfCond.empty())
+			Code.fixup(gotoEndOfCond.pop());
+	}
+	
+	@Override
+	public void visit(CondTerm endOfAnds) {
+		gotoEndOfCond.push(Code.pc+1);
+		Code.putJump(0); // then
+		// fixup when one is false to jump to next or
+		while(!gotoNextOr.empty())
+			Code.fixup(gotoNextOr.pop());
+	}
+	
+	// Calculate CF and check if it's true or not
+	// if one is false => gotoNextOr
+	// if N are true => calculate N+1 and check
+	@Override
+	public void visit(CondFact_Relop condFactRelop) {
+		// ( CF1 relop CF2 ) CF1 relop CF2 == false?
+		gotoNextOr.push(Code.pc+1); // Yes
+		Code.putFalseJump(getRelop(condFactRelop.getRelop()), 0); 
+		// No
+	}
+	
+	@Override
+	public void visit(CondFact_Term condFactSingle) {
+		// ( CF ) CF == false?
+		Code.loadConst(0);
+		gotoNextOr.push(Code.pc+1);	// Yes
+		Code.putFalseJump(Code.ne, 0); 
+		// No
+	}
+	
+	private static int getRelop(Relop relop) {
+		if(relop instanceof Relop_Eq)
+			return Code.eq;
+		else if(relop instanceof Relop_Ne)
+			return Code.ne;
+		else if(relop instanceof Relop_Gt)
+			return Code.gt;
+		else if(relop instanceof Relop_Ge)
+			return Code.ge;
+		else if(relop instanceof Relop_Lt)
+			return Code.lt;
+		else if(relop instanceof Relop_Le)
+			return Code.le;
+		else {
+			System.err.println("Nevalidan relop [getRelop]");
+			return -1;
+		}
+			
+	}
+	
+	
 	// ================================== Factor ================================== 
 	@Override
 	public void visit(Factor fact) {
@@ -207,8 +319,8 @@ public class CodeGenerator extends VisitorAdaptor {
 	@Override
 	public void visit(Factors_Call factCall) {
 		// argumente stavimo na exprStack
-		short s =  (short) (((short)factCall.getDesignator().node.obj.getAdr()) - ((short)Code.pc));
-		Code.put(Code.call);	Code.put((s)>>8);	Code.put(s);
+		int s =  factCall.getDesignator().node.obj.getAdr() - Code.pc;
+		Code.put(Code.call);	Code.put2(s);
 //		Code.put(Code.pop); // ne treba jer kad je faktor onda se koristi povratna vrednost
 	}
 	

@@ -90,7 +90,8 @@ nonterminal  rs.etf.pp1.symboltable.concepts.Struct CondFact, CondFacts, CondTer
 
 nonterminal rs.etf.pp1.symboltable.concepts.Obj MethodDeclRetName;
 
-nonterminal CaseBeginAndConst, SwitchBeginAndExpr, ForBegin;
+nonterminal CaseBeginAndConst, SwitchBeginAndExpr, ForBegin,
+TernaryFirstExpr, TernarySecondExpr, ElseBegin;
 		
 
 		
@@ -226,9 +227,11 @@ OptionalCondition ::= 	(OptionalCondition_Exist) Condition
 						|
 						(OptionalCondition_E) /* epsilon */;
 
-OptionalElse ::= 	(OptionalElse_Exist) ELSE Statement
+OptionalElse ::= 	(OptionalElse_Exist) ElseBegin Statement
 					|
 					(OptionalElse_E) /* epsilon */;
+
+ElseBegin ::= (ElseBegin) ELSE;
 
 
 Cases ::= 	(Cases_Exist) Cases Case 
@@ -283,12 +286,14 @@ DesignatorArrayName	::= (DesignatorArrayName) IDENT:name;
 
 // ================================== Expr ================================== 
 // CONDITION SE NIKAD NE SME DA SE PREPOZNA KAO TERNARY JER JE DESNO ASOCIJATIVNO
-Expr ::= 	(Expr_Ternary) Condition QUESTIONMARK Expr COLON Expr
+Expr ::= 	(Expr_Ternary) Condition QUESTIONMARK TernaryFirstExpr COLON TernarySecondExpr
 
 			|
 			(Expr_NonTernary)	NonTernary 
 			;
 	
+TernaryFirstExpr ::= (TernaryFirstExpr) Expr;
+TernarySecondExpr ::= (TernarySecondExpr) Expr;
 NonTernary ::= (NonTernary) AddopTerms;
 			
 AddopTerms ::= 	(AddopTermsList) AddopTerms Addop Term

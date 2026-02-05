@@ -496,7 +496,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 		
 		@Override
 		public void visit(ActParamsBegin ActParamsBegin) {
-			stack.add(new ArrayList<Node>());
+			stack.push(new ArrayList<Node>());
 		}
 		
 		@Override
@@ -754,8 +754,8 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 	public void visit(Expr_Ternary tern) {
 		// provera??
 		tern.node = new Node();
-		Struct expr1St  = tern.getExpr().node.struct;
-		Struct expr2St  = tern.getExpr().node.struct;
+		Struct expr1St  = tern.getTernaryFirstExpr().getExpr().node.struct;
+		Struct expr2St  = tern.getTernarySecondExpr().getExpr().node.struct;
 		
 		if(!expr1St.equals(expr2St)) {
 			report_error("Tipovi expr kod ternarnog operatora moraju biti isti", tern);
