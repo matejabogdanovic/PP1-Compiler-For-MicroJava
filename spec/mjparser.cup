@@ -92,7 +92,7 @@ nonterminal rs.etf.pp1.symboltable.concepts.Obj MethodDeclRetName;
 
 nonterminal CaseBeginAndConst, SwitchBeginAndExpr, ForBegin,
 TernaryFirstExpr, TernarySecondExpr, ElseBegin, BeginSkipIPlusPlus, 
-EndSkipIPlusPlus, BeginOfForCondition, ReturnExprStart, CasesEnd;
+EndSkipIPlusPlus, BeginOfForCondition,  CasesEnd;
 		
 
 		
@@ -131,15 +131,22 @@ ConstDeclDecl ::= (ConstDeclDecl) IDENT:name EQUAL ConstVal;
 ConstVal ::= (ConstVal_Number) NUMBER:val | (ConstVal_Char) CHARACTER:val | (ConstVal_Bool) BOOL:val;
 
 // ================================== VarDecl ================================== 	
-VarDecl	::= (VarDecl) Type VarDeclDecls SEMICOLON;
-VarDeclDecls ::= 
+VarDecl	::= (VarDecl) Type VarDeclDecls SEMICOLON
+			;
+
+VarDeclDecls ::=   
 				(VarDeclDeclsList) VarDeclDecls COMMA VarDeclDecl 
 				| 
 				(VarDeclDecls_Decl) VarDeclDecl;
 VarDeclDecl ::= 
 				(VarDeclDecl_Ident) IDENT:name 
 				| 
-				(VarDeclDecl_Array) IDENT:name LBRACKET RBRACKET;
+				(VarDeclDecl_Array) IDENT:name LBRACKET RBRACKET
+				|
+				(VarDeclDecl_error) error:e
+				{: parser.report_error("Oporavak od greske u VarDeclDecl linija: " + eleft, null); 
+				
+				:};
 				
 // ================================== EnumDecl ================================== 
 EnumDecl ::= (EnumDecl) ENUM EnumDeclName LBRACE EnumValues RBRACE;
@@ -171,7 +178,13 @@ FormParam ::= 	(FormParamList) FormParam COMMA FormParamDecl
 				
 FormParamDecl ::= 	(FormParamDecl_Ident) Type IDENT:name 
 					| 
-					(FormParamDecl_Array) Type IDENT:name LBRACKET RBRACKET;
+					(FormParamDecl_Array) Type IDENT:name LBRACKET RBRACKET
+					|
+					(FormParamDecl_error) error:e
+					{: parser.report_error("Oporavak od greske u FormParamDecl linija: " + eleft, null); 
+					
+					:}
+					;
 					
 // ================================== VarDecls ================================== 
 VarDecls ::= 	(VarDecls_Exist) VarDeclList
@@ -199,7 +212,7 @@ Statement ::= 	(Statement_Desig) DesignatorStatement SEMICOLON
 				|
 				(Statement_Print) PRINT LPAREN Expr OptionalPrintParam RPAREN SEMICOLON
 				| 
-				(Statement_ReturnExpr) ReturnExprStart  Expr SEMICOLON
+				(Statement_ReturnExpr) RETURN Expr SEMICOLON
 				|
 				(Statement_Return) RETURN SEMICOLON
 				|
@@ -215,7 +228,7 @@ Statement ::= 	(Statement_Desig) DesignatorStatement SEMICOLON
 				|
 				(Statement_Statements) LBRACE Statements RBRACE
 				;
-ReturnExprStart ::= (ReturnExprStart) RETURN;
+
 BeginOfForCondition ::= (BeginOfForCondition) SEMICOLON;
 BeginSkipIPlusPlus ::= (BeginSkipIPlusPlus) SEMICOLON;
 EndSkipIPlusPlus ::= (EndSkipIPlusPlus) RPAREN;
@@ -260,9 +273,9 @@ DesignatorStatement ::= (DesignatorStmt_Assign) Designator EQUAL Expr
 						(DesignatorStmt_Dec) Designator DEC
 						|
 						(DesignatorStmt_Call) Designator LPAREN ActParams RPAREN
-						// |
-						// (DesignatorStatement_error) error:e
-						// {: parser.report_error("Oporavak od greske u DesignatorStatement linija: " + eleft, null); :}
+						|
+						(DesignatorStatement_error) error:e
+						{: parser.report_error("Oporavak od greske u DesignatorStatement linija: " + eleft, null); :}
 						;
 
 // ================================== ActParams ================================== 	
@@ -351,7 +364,14 @@ CondFacts ::= 	(CondFacts_Fact) CondFact
 // treba expr ali zbog ternary operatora ce biti nonternary
 CondFact ::= 	(CondFact_Term)  NonTernary
 				|
-				(CondFact_Relop)  NonTernary Relop NonTernary;
+				(CondFact_Relop)  NonTernary Relop NonTernary
+				|
+				
+				(CondFact_error) error:e
+				{: parser.report_error("Oporavak od greske u CondFact linija: " + eleft, null); 
+					
+				:}
+				;
 
 // ================================== Type ================================== 
 Type ::= (Type) IDENT:type;

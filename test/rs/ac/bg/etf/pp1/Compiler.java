@@ -107,6 +107,7 @@ public class Compiler {
 				Code.write(new FileOutputStream(objFile));
 				log.info("Uspesno zavrseno!");
 			}else{
+				
 				log.error("Parsiranje NIJE uspesno zavrseno!");
 			}
 		} 

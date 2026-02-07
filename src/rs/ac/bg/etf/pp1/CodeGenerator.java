@@ -101,16 +101,8 @@ public class CodeGenerator extends VisitorAdaptor {
 	}
 	// ================================== Statement_Return ==================================
 	public void visit(Statement_Return stm) {
-//		for(int i = 0; i < currSwitchRecLevel; i++)
-//			Code.put(Code.pop);
 		Code.put(Code.exit);
 		Code.put(Code.return_);
-	}
-	
-	@Override
-	public void visit(ReturnExprStart returnExprStart) {
-//		for(int i = 0; i < currSwitchRecLevel; i++)
-//			Code.put(Code.pop);
 	}
 	
 	public void visit(Statement_ReturnExpr stm) {
@@ -132,13 +124,10 @@ public class CodeGenerator extends VisitorAdaptor {
 	
 	// ================================== Statement_Continue ==================================
 	private HashMap<Integer, ArrayList<Integer>> continueToFix = new HashMap<Integer, ArrayList<Integer>>();
-//	private Stack<Integer> switchesSinceLastLoop = new Stack<Integer>();
+
 	@Override
 	public void visit(Statement_Continue stmContinue) {
-//		if(!switchesSinceLastLoop.empty())
-//			for(int i = 0; i < switchesSinceLastLoop.peek(); i++)
-//				Code.put(Code.pop); // pop visak
-		
+	
 		if(!continueToFix.containsKey(currRecLevelContinue)) 
 			continueToFix.put(currRecLevelContinue, new ArrayList<Integer>());
 		
@@ -176,8 +165,6 @@ public class CodeGenerator extends VisitorAdaptor {
 	
 	@Override
 	public void visit(BeginOfForCondition beginForCond) {
-//		switchesSinceLastLoop.push(0);
-		
 		beginOfForCondition.push(Code.pc); // loop: bilo da cond postoji ili ne, skakacemo ovde
 		currRecLevelBreak++;
 		currRecLevelContinue++;
@@ -201,7 +188,6 @@ public class CodeGenerator extends VisitorAdaptor {
 		fixupBreaks();
 		currRecLevelBreak--;
 		currRecLevelContinue--;
-//		switchesSinceLastLoop.pop();
 	}
 
 	
@@ -220,8 +206,6 @@ public class CodeGenerator extends VisitorAdaptor {
 	private int currSwitchRecLevel = 0;
 	@Override
 	public void visit(SwitchBeginAndExpr switchBegin) {
-//		if(!switchesSinceLastLoop.empty())
-//			switchesSinceLastLoop.push(switchesSinceLastLoop.pop()+1);
 		currRecLevelBreak++;
 		currSwitchRecLevel++;
 	}
@@ -288,8 +272,7 @@ public class CodeGenerator extends VisitorAdaptor {
 			gotoNextCaseBody.remove(currSwitchRecLevel);
 		currRecLevelBreak--;
 		currSwitchRecLevel--;
-//		if(!switchesSinceLastLoop.empty())
-//			switchesSinceLastLoop.push(switchesSinceLastLoop.pop()-1);
+
 	}
 	// ================================== DesignatorStatement ================================== 
 	

@@ -48,7 +48,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 	
 	// Semantic Pass
 	public int nVars = 0;
-	private static final boolean printUsage = false;
+	private static final boolean printUsage = true;
 	
 	private Struct boolTypeSt = Tab.find("bool").getType();
 	
@@ -401,7 +401,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 		if(stm.getExpr().node.isExprSingleEnum && methRetSt != Tab.intType) {
 			st = stm.getExpr().node.enumTypeSt;
 		}
-		System.out.println("Expr tip: " + st.getKind() + " Meth ret tip: " + methRetSt.getKind());
+//		System.out.println("Expr tip: " + st.getKind() + " Meth ret tip: " + methRetSt.getKind());
 		if(!st.assignableTo(methRetSt)) {
 			report_error("Povratna vrednost se ne slaze sa tipom koji se vraca iz funkcije " + currMethObj.getName(), stm);
 			return;
@@ -520,7 +520,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 		ArrayList<Node> actParamsArrayList = parser.actParsArrayList;
 				
 		if(method.getLevel() != actParamsArrayList.size()) {
-			System.out.println(method.getLevel() +" "+actParamsArrayList.size());
+//			System.out.println(method.getLevel() +" "+actParamsArrayList.size());
 			report_error("Broj stvarnih parametara nije isti pri pozivu funkcije: " + method.getName(), sn);
 			
 			return;
@@ -572,7 +572,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 		}
 		
 		// zbog enuma
-		System.out.println("Is Expr Single Enum Type: " + dsAssign.getExpr().node.isExprSingleEnum);
+//		System.out.println("Is Expr Single Enum Type: " + dsAssign.getExpr().node.isExprSingleEnum);
 		Struct exprStruct = dsAssign.getExpr().node.struct; // u struct je tip expr
 		Struct desigStruct = dsAssign.getDesignator().node.obj.getType(); 
 		
@@ -582,7 +582,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 		}
 		
 		//
-		System.out.println("Expr tip: " + exprStruct.getKind() + " Desig tip: " + desigStruct.getKind());
+//		System.out.println("Expr tip: " + exprStruct.getKind() + " Desig tip: " + desigStruct.getKind());
 		if(!exprStruct.assignableTo(desigStruct)) {
 			report_error("Nevalidna dodela simbolu: " + o.getName(), dsAssign);
 			return;
