@@ -12,6 +12,7 @@ import java.util.Stack;
 import org.apache.log4j.Logger;
 
 import java_cup.internal_error;
+import java_cup.parse_action;
 import rs.etf.pp1.symboltable.*;
 import rs.etf.pp1.symboltable.concepts.*;
 import rs.etf.pp1.symboltable.visitors.DumpSymbolTableVisitor;
@@ -412,8 +413,8 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 	// ================================== Statement_Break ==================================
 	@Override
 	public void visit(Statement_Break stm) {
-		if(swRecLevel == 0 && forRecLevel == 0) {
-			report_error("Nevalidno koriscenje 'break', izvan for i switch", stm);
+		if(swRecLevel == 0 && forRecLevel == 0 && doWhileRecLevel == 0 && forEachRecLevel == 0) {
+			report_error("Nevalidno koriscenje 'break', izvan for, switch i do while", stm);
 			return;
 		}
 	}
@@ -421,14 +422,16 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 	// ================================== Statement_Continue ==================================
 	@Override
 	public void visit(Statement_Continue stm) {
-		if(forRecLevel == 0) {
-			report_error("Nevalidno koriscenje 'continue', izvan for", stm);
+		if(forRecLevel == 0 && doWhileRecLevel == 0 && forEachRecLevel == 0) {
+			report_error("Nevalidno koriscenje 'continue', izvan for i do while", stm);
 			return;
 		}
 	}
 	// ================================== Statement_Switch ==================================
 	private int swRecLevel = 0;
 	private HashMap<Integer, HashSet<Integer>> caseMap = new HashMap<Integer, HashSet<Integer>>();
+	
+	private HashMap<Integer, Integer> swDefaultCount = new HashMap<Integer, Integer>();
 	@Override
 	public void visit(SwitchBeginAndExpr switchBegin) {
 		swRecLevel++;
@@ -439,7 +442,7 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 	}
 	
 	@Override
-	public void visit(CaseBeginAndConst cs) {
+	public void visit(CaseBegin cs) {
 		if(!caseMap.containsKey(swRecLevel)) 
 			caseMap.put(swRecLevel, new HashSet<Integer>());
 		
@@ -455,9 +458,23 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 	}
 	
 	@Override
+	public void visit(CaseBeginDefault CaseBeginDefault) {
+		if(!swDefaultCount.containsKey(swRecLevel)) 
+			swDefaultCount.put(swRecLevel, 0);
+		swDefaultCount.put(swRecLevel, swDefaultCount.get(swRecLevel)+1) ;
+		if(swDefaultCount.get(swRecLevel) > 1) {
+			report_error("Default grana vise od jednom", CaseBeginDefault);
+		}
+	}
+	
+	@Override
 	public void visit(Statement_Switch switchEnd) {
 		if(caseMap.containsKey(swRecLevel)) {
 			caseMap.remove(swRecLevel);
+		}
+		
+		if(swDefaultCount.containsKey(swRecLevel)) {
+			swDefaultCount.remove(swRecLevel);
 		}
 		swRecLevel--;
 	}
@@ -485,8 +502,49 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 //			
 //		}
 	}
+	// ================================== Statement_DoWhile ==================================
+	private int doWhileRecLevel = 0;
+	@Override
+	public void visit(DoWhileBegin doWhileBegin) {
+		doWhileRecLevel++;
+	}	
 	
-	
+	@Override
+	public void visit(DoWhileCondBegin doWhileCondBegin) {
+		doWhileRecLevel--;
+	}
+	// ================================== Statement_ForEach ==================================
+	private Obj foreachNodeObj = null;
+	private int forEachRecLevel = 0;
+	@Override
+	public void visit(ForEachDesig forEachDesig) {
+		foreachNodeObj = forEachDesig.getDesignator().node.obj;
+		forEachRecLevel++;
+	}
+	@Override
+	public void visit(ForEachEnd ForEachEnd) {
+		forEachRecLevel--;
+	}
+	@Override
+	public void visit(ForEachDesigArr forEachDesigArr) {
+		Obj o = forEachDesigArr.getDesignator().node.obj;
+		if(o == Tab.noObj)return;
+		
+		if(o.getType().getKind() != Struct.Array) {
+			report_error("Simbol nije nizovskog tipa [foreach]: " + o.getName(), forEachDesigArr);
+			return;
+		}
+		// za enum
+		Struct arrTypeSt = o.getType().getElemType() ;
+		if(foreachNodeObj.getType() == Tab.intType && o.getType().getElemType().getKind() == Struct.Enum) {
+			arrTypeSt = Tab.intType;
+		}
+		if(!arrTypeSt.assignableTo(foreachNodeObj.getType())) {
+			report_error("Nevalidni tipovi foreach petlja",  forEachDesigArr);
+			return;
+		}
+		
+	}
 	// ================================== ActParams ================================== 	
 	
 	class ActParamsParser extends VisitorAdaptor {
@@ -873,6 +931,28 @@ public class SemanticAnalyzer extends VisitorAdaptor {
 		}
 		// vec je Type proverio da li postoji tip
 		fact.node.struct = new Struct(Struct.Array, currTypeSt);
+		
+	}
+	@Override
+	public void visit(Factors_ArrayMax fact) { 
+		fact.node = new Node();
+		if(fact.getDesignator().node.obj == Tab.noObj) {
+			return;
+		}
+		if(fact.getDesignator().node.obj.getType().getKind() != Struct.Array) {
+			report_error("Designator mora biti nizovskog tipa: "+fact.getDesignator().node.obj.getName(), fact);
+			fact.node.obj = Tab.noObj;
+			fact.node.struct = Tab.noType;
+			return;
+		}
+		
+		fact.node.obj = fact.getDesignator().node.obj;
+		fact.node.struct = fact.node.obj.getType().getElemType();
+		if(fact.node.struct.getKind() == Struct.Enum) {
+			
+			fact.node.struct = Tab.intType;
+			fact.node.isExprSingleEnum = true;
+		}
 		
 	}
 	@Override

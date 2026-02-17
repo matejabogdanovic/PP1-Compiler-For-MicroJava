@@ -57,7 +57,7 @@ terminal PROG, NEW, PRINT, READ, LENGTH, ENUM, CONST, VOID,
 RETURN, PLUS, MINUS, INC, DEC, MUL, DIV, MOD, EQUAL, SEMICOLON,
 COLON, COMMA, DOT, LPAREN, RPAREN, LBRACKET, RBRACKET, LBRACE, RBRACE, QUESTIONMARK,
 IS_EQUAL, IS_NOT_EQUAL, GREATER, GREATER_OR_EQUAL, LESS, LESS_OR_EQUAL, OR, AND,
-IF, ELSE, SWITCH, CASE, BREAK, CONTINUE, FOR;
+IF, ELSE, SWITCH, CASE, BREAK, CONTINUE, FOR, DO, WHILE, FOREACH, DEFAULT, AT;
 
 terminal Integer NUMBER, BOOL; // tip da bi se cuvalo u stablu
 terminal String IDENT;
@@ -92,10 +92,13 @@ nonterminal rs.etf.pp1.symboltable.concepts.Obj MethodDeclRetName;
 
 nonterminal CaseBeginAndConst, SwitchBeginAndExpr, ForBegin,
 TernaryFirstExpr, TernarySecondExpr, ElseBegin, BeginSkipIPlusPlus, 
-EndSkipIPlusPlus, BeginOfForCondition,  CasesEnd;
-		
+EndSkipIPlusPlus, BeginOfForCondition,  CasesEnd,
+DoWhileBegin, DoWhileCondBegin, DoWhileCondEnd,
+ForEachBegin, ForEachEnd, ForEachDesig, ForEachDesigArr,
+ReturnExprBegin;
 
-		
+
+
 precedence left ELSE;
 
 
@@ -212,7 +215,7 @@ Statement ::= 	(Statement_Desig) DesignatorStatement SEMICOLON
 				|
 				(Statement_Print) PRINT LPAREN Expr OptionalPrintParam RPAREN SEMICOLON
 				| 
-				(Statement_ReturnExpr) RETURN Expr SEMICOLON
+				(Statement_ReturnExpr) ReturnExprBegin Expr SEMICOLON
 				|
 				(Statement_Return) RETURN SEMICOLON
 				|
@@ -227,7 +230,21 @@ Statement ::= 	(Statement_Desig) DesignatorStatement SEMICOLON
 				(Statement_For) ForBegin LPAREN OptionalDesignatorStatement BeginOfForCondition OptionalCondition BeginSkipIPlusPlus OptionalDesignatorStatement EndSkipIPlusPlus Statement
 				|
 				(Statement_Statements) LBRACE Statements RBRACE
+				|
+				(Statement_DoWhile) DoWhileBegin Statement WHILE DoWhileCondBegin Condition DoWhileCondEnd SEMICOLON
+				|
+				(Statement_Foreach) ForEachBegin LPAREN ForEachDesig COLON ForEachDesigArr RPAREN Statement ForEachEnd
 				;
+ReturnExprBegin ::= (ReturnExprBegin) RETURN;
+
+ForEachBegin ::= (ForEachBegin) FOREACH;
+ForEachEnd ::= (ForEachEnd) /* epsilon */;
+ForEachDesig ::= (ForEachDesig) Designator;
+ForEachDesigArr ::= (ForEachDesigArr) Designator;
+
+DoWhileBegin ::= (DoWhileBegin) DO;
+DoWhileCondBegin ::= (DoWhileCondBegin) LPAREN;
+DoWhileCondEnd ::= (DoWhileCondEnd) RPAREN;
 
 BeginOfForCondition ::= (BeginOfForCondition) SEMICOLON;
 BeginSkipIPlusPlus ::= (BeginSkipIPlusPlus) SEMICOLON;
@@ -259,7 +276,9 @@ Cases ::= 	(Cases_Exist) Cases Case
 
 Case ::= (Case)  CaseBeginAndConst COLON Statements;
 
-CaseBeginAndConst ::= (CaseBeginAndConst) CASE NUMBER:val;
+CaseBeginAndConst ::= 	(CaseBegin) CASE NUMBER:val
+						|		
+					 	(CaseBeginDefault) DEFAULT ;
 		
 OptionalPrintParam ::= 	(OptionalPrintParam_Exist) COMMA NUMBER:val
 						| 
@@ -341,6 +360,8 @@ Factors ::= 	(Factors_Num) NUMBER
 				(Factors_Bool) BOOL
 				|
 				(Factors_NewArray) NEW Type LBRACKET Expr RBRACKET
+				|
+				(Factors_ArrayMax) Designator AT
 				|
 				(Factors_Paren) LPAREN Expr RPAREN
 				|

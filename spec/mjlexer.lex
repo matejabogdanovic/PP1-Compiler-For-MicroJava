@@ -64,6 +64,12 @@ import java_cup.runtime.Symbol;
 "continue"					{ return new_symbol(sym.CONTINUE, yytext()); }
 "switch"					{ return new_symbol(sym.SWITCH, yytext()); }
 "case"						{ return new_symbol(sym.CASE, yytext()); }
+// modifikacija
+"do"						{ return new_symbol(sym.DO, yytext()); }
+"while"						{ return new_symbol(sym.WHILE, yytext()); }
+"foreach" 					{ return new_symbol(sym.FOREACH, yytext()); }
+"default"					{ return new_symbol(sym.DEFAULT, yytext()); }
+"@" 						{ return new_symbol(sym.AT, yytext()); }
 
 "return"					{ return new_symbol(sym.RETURN, yytext()); }
 

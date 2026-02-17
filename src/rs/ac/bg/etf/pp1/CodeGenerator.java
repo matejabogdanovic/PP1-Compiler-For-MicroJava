@@ -3,6 +3,7 @@ package rs.ac.bg.etf.pp1;
 import rs.ac.bg.etf.pp1.ast.*;
 
 import java.util.ArrayList;
+import java.util.DuplicateFormatFlagsException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -101,8 +102,16 @@ public class CodeGenerator extends VisitorAdaptor {
 	}
 	// ================================== Statement_Return ==================================
 	public void visit(Statement_Return stm) {
+		for(int i = 0; i< popCountBeforeReturn; i++)
+				Code.put(Code.pop);
 		Code.put(Code.exit);
 		Code.put(Code.return_);
+	}
+	
+	@Override
+	public void visit(ReturnExprBegin returnExprBegin) {
+		for(int i = 0; i< popCountBeforeReturn; i++)
+			Code.put(Code.pop);
 	}
 	
 	public void visit(Statement_ReturnExpr stm) {
@@ -200,14 +209,99 @@ public class CodeGenerator extends VisitorAdaptor {
 	public void visit(EndSkipIPlusPlus endForSkip) {
 		skipIPlusPlus = false;
 	}
+	// ================================== Statement_DoWhile ==================================
+	private Stack<Integer> beginOfDoWhile = new Stack<Integer>();
+	@Override
+	public void visit(DoWhileBegin doWhileBegin) {
+		currRecLevelBreak++;
+		currRecLevelContinue++;
+		beginOfDoWhile.push(Code.pc);
+	}	
+	
+	@Override
+	public void visit(DoWhileCondBegin doWhileCondBegin) {
+		fixupContinue(); // ispita uslov
+	}
+	
+	@Override
+	public void visit(DoWhileCondEnd doWhileCondEnd) {
+		// true
+		
+		Code.putJump(beginOfDoWhile.pop()); // na pocetak petlje
+		
+		// false
+		Code.fixup(gotoElse.pop());
+		fixupBreaks();
+		
+		currRecLevelBreak--;
+		currRecLevelContinue--;
+		
+	}
+	// ================================== Statement_ForEach ==================================
+	private Obj foreachDesigObj = null;
+	private Stack<Integer> forEachFixup = new Stack<Integer>();
+	private Stack<Integer> forEachBegin= new Stack<Integer>();
+	private int popCountBeforeReturn = 0;
+	@Override
+	public void visit(ForEachDesig forEachDesig) {
+		popCountBeforeReturn++;
+		currRecLevelContinue++;
+		currRecLevelBreak++;
+		foreachDesigObj = forEachDesig.getDesignator().node.obj;
+		Code.loadConst(-1); // brojac
+		
+		// loop:
+		forEachBegin.push(Code.pc);
+		// exprStack -> i
+		Code.loadConst(1);
+		Code.put(Code.add);
+		// exprStack -> i to je (i+1)
+		Code.put(Code.dup);// exprStack -> i, i
+	}
+	@Override
+	public void visit(ForEachDesigArr forEachDesigArr) {
+		Code.load(forEachDesigArr.getDesignator().node.obj);
+		// exprStack -> i, i, adr
+		
+		Code.put(Code.arraylength); // exprStack -> i, len
+		forEachFixup.push(Code.pc+1);
+		Code.putFalseJump(Code.lt, 0); // ako false, jump van petlje (na pop)
+		// true
+		// exprStack ->i
+		Code.put(Code.dup); // exprStack ->i, i
+		Code.load(forEachDesigArr.getDesignator().node.obj); // exprStack ->i, i, adr
+		Code.put(Code.dup_x1); // exprStack ->i, adr, i, adr
+		Code.put(Code.pop); // exprStack ->i, adr, i
+		Code.put(Code.aload); // exprStack ->i, val
+		Code.store(foreachDesigObj); // exprStack ->i
+	}
+	
+	@Override
+	public void visit(ForEachEnd forEachEnd) {
+		fixupContinue();
+		Code.putJump(forEachBegin.pop()); 
+		// end for
+		Code.fixup(forEachFixup.pop());
+		fixupBreaks();
+		Code.put(Code.pop);
+		
+		popCountBeforeReturn--;
+		currRecLevelContinue--;
+		currRecLevelBreak--;
+	}
+	
 	// ================================== Statement_Switch ================================== 
 	private Stack<Integer> gotoNextCase = new Stack<Integer>();
 	private HashMap<Integer, Stack<Integer>>  gotoNextCaseBody = new HashMap<Integer, Stack<Integer>>();
+	private Stack<Boolean>  swHasDefault = new  Stack<Boolean>();
+	private Stack<Integer>  swDefault = new  Stack<Integer>();
+	
 	private int currSwitchRecLevel = 0;
 	@Override
 	public void visit(SwitchBeginAndExpr switchBegin) {
 		currRecLevelBreak++;
 		currSwitchRecLevel++;
+		swHasDefault.push(false);
 	}
 	
 	private void fixupNextCaseBody() {
@@ -217,7 +311,7 @@ public class CodeGenerator extends VisitorAdaptor {
 	}
 
 	@Override
-	public void visit(CaseBeginAndConst caseBegin) {
+	public void visit(CaseBegin caseBegin) {
 		// provera uslova
 		Code.put(Code.dup);
 		Code.loadConst(caseBegin.getVal());
@@ -229,6 +323,28 @@ public class CodeGenerator extends VisitorAdaptor {
 		// TELO 
 		fixupNextCaseBody();
 	}
+	
+	@Override
+	public void visit(CaseBeginDefault CaseBeginDefault) {
+		// provera uslova
+		gotoNextCase.push(Code.pc+1);
+		Code.putJump(0);
+		
+		// uslov ispunjen - nikad nece biti ispunjen
+		// uvek cemo preskakati default osim ako ne propadnemo
+		swHasDefault.pop();
+		swHasDefault.push(true);
+		
+		swDefault.push(Code.pc);
+		// ili sam propao ovde ili nije nista ispunjeno
+		// ako sam propao onda pop ne treba
+		// ako nista nije ispunjeno onda se pop vec desio
+		
+		
+		// TELO 
+		fixupNextCaseBody();
+	}
+	
 	private int jumpOverDefaultPop = -1;
 	@Override
 	public void visit(Case caseEnd) {
@@ -256,8 +372,14 @@ public class CodeGenerator extends VisitorAdaptor {
 	public void visit(Statement_Switch switchEnd) {
 	
 		// default: TELO - ovde se skace ako nije ispunjeno nista
+		
 		fixupNextCaseBody();	
 		Code.put(Code.pop); // pop visak		
+		if(swHasDefault.pop()) {
+			Code.putJump(swDefault.pop());
+			
+		}
+		
 		
 		// ovde cemo propasti ako propadamo (iz poslednjeg case)
 		if(jumpOverDefaultPop >= 0) {
@@ -463,6 +585,76 @@ public class CodeGenerator extends VisitorAdaptor {
 	}
 	
 	// ================================== Factor ==================================
+	
+	public void visit(Factors_ArrayMax fact) { 
+		
+
+		Code.loadConst(-1); // exprStack -> max max
+		Code.loadConst(-1); 
+		// get array len
+		Code.load(fact.node.obj); 
+		Code.put(Code.arraylength); 
+		// exprStack -> max max, i
+		
+		// loop:
+		int loop = Code.pc;
+		Code.put(Code.dup);
+		Code.loadConst(0); 
+		// max max i i 0
+		int fixupBreak = Code.pc + 1;
+		Code.putFalseJump(Code.ne, 0); // jeq break
+		// max max i
+		Code.loadConst(1);
+		Code.put(Code.sub);
+		// max max ,  i (i-1)
+		Code.put(Code.dup); // max max , i, i 
+		Code.load(fact.node.obj); // maxmax , i, i, addr
+		Code.put(Code.dup_x1);
+		Code.put(Code.pop); // max max , i, addr, i 
+		Code.put(Code.aload); // max max, i, arr[i]
+		Code.put(Code.dup_x1);// max max,  arr[i], i,  arr[i]
+		Code.put(Code.pop); // max max,  arr[i], i
+		Code.put(Code.dup_x2);
+		Code.put(Code.pop); // max, i, max,  arr[i] 
+		Code.put(Code.dup_x1);// max, i, arr[i], max, arr[i]  
+		
+		int fixupMax = Code.pc + 1;
+		Code.putFalseJump(Code.lt, 0); // jge pop <=> nije nov max
+		// max < arr[i]
+		// max, i, arr[i] -> hocemo arr[i], i jer je arr[i] nov max
+		Code.put(Code.dup_x2);//arr[i], max, i, arr[i]
+		Code.put(Code.pop);//arr[i], max, i
+		Code.put(Code.dup_x1);//arr[i],i, max,i
+		Code.put(Code.pop);
+		Code.put(Code.pop);
+		int duplicateFixup = Code.pc+1;
+		Code.putJump(0); // na duplicate
+		// pop:
+		Code.fixup(fixupMax);// max, i, arr[i]
+		Code.put(Code.pop); 
+		
+		Code.fixup(duplicateFixup);
+		// duplicate:
+		// max, i  -> treba nam max, max, i da bismo otisli na pocetak petlje
+		Code.put(Code.dup_x1); //  i, max, i 
+		Code.put(Code.pop);  //  i, max
+		Code.put(Code.dup);//  i, max, max
+		Code.put(Code.dup_x2);// max i, max, max
+		Code.put(Code.pop); // max i, max
+		Code.put(Code.dup_x2);// max max i, max
+		Code.put(Code.pop);// max max i
+		
+		// goto loop
+		Code.putJump(loop);
+		// break:
+		// na exprStack je max ili -1 ako je arraylen 0
+		// max max i
+		Code.fixup(fixupBreak);
+		Code.put(Code.pop);
+		Code.put(Code.pop);
+		// max
+	}
+	
 	@Override
 	public void visit(Factors_Num fact) {
 		Code.loadConst(fact.getN1());
@@ -509,6 +701,7 @@ public class CodeGenerator extends VisitorAdaptor {
 	// ================================== Designator ================================== 					
 	@Override
 	public void visit(DesignatorArrayName arrayAdr) {
+		
 		Code.load(arrayAdr.node.obj); // stavim adr niza na exprStack
 	}
 	
