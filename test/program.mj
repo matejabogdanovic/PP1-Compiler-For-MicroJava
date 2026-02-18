@@ -1,29 +1,74 @@
-program Prog
+program Test
+
+const int c1 = 5, c2 = 10;
+const char c3 = 'a';
+const bool c4 = true;
+
+enum E { A, B = 3, C }
+
+int x, y[], z;
+char ch;
+bool b;
 
 {
+	 int foo(int a, int b[])
+        int k;
+    {
+        k = a + b[0];
+        return k;
+    }
 
-	
+    void main()
+        int i, arr[], t;
+        E e1;
+    {
+    	e1 = E.A;
+        x = E.C;
+        y = new int[5];
+        arr = new int[3];
+        ch = 'b';
+        b = false;
 
-	
-	
-	int factorial(int n)  {
-	
-		 if (n <= 1) {
-            return 1; 
-        } else {
-            return n * factorial(n - 1); 
+        read(x);
+        print(x, 5);
+
+        x++;
+        x--;
+        y[0] = x + c1 * c2 % 2;
+        z = y@; // max element in array
+
+        if (x > 0 && b == false || x != 2)
+            print(x);
+        else
+            print(c1);
+
+        switch (x) {
+            case 1:
+                print(1);
+                break;
+            case 2:
+                print(2);
+                break;
+            default:
+                print(0);
         }
-	}
-	void main()
-	
-	
-	int x;
-	{
-		// print(factorial(4));
-		x = 3;
-		if(x==3)x=1;
-		
-		print(x);
-	}
+
+
+        for (i = 0; i < 3; i++)
+            print(i);
+
+        do {
+            x = x - 1;
+            continue;
+        } while (x > 0);
+
+        foreach (i : y)
+            print(i);
+
+        t = x > 0 ? x : c2;
+
+        foo(x, y);
+ 
+    }
 
 }
